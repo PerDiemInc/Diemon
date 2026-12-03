@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <title>Diemon: your AI QA engineer for iOS apps. The agent taps. Your checks decide.</title>
+  <defs>
+    <linearGradient id="og-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F4A40"/>
+      <stop offset="1" stop-color="#061A16"/>
+    </linearGradient>
+    <radialGradient id="og-glow" cx="0.78" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#5EEAD4" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#5EEAD4" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="og-grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#5EEAD4" stroke-opacity=".07" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="og-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="og-gridmask"><rect width="1200" height="630" fill="url(#og-fade)"/></mask>
+    <filter id="og-noise" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .05 0"/>
+    </filter>
+    <linearGradient id="og-phone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26332F"/>
+      <stop offset=".45" stop-color="#0B1311"/>
+      <stop offset="1" stop-color="#1A2622"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#og-bg)"/>
+  <rect width="1200" height="630" fill="url(#og-grid)" mask="url(#og-gridmask)"/>
+  <rect width="1200" height="630" fill="url(#og-glow)"/>
+  <rect width="1200" height="630" filter="url(#og-noise)"/>
+
+  <!-- logo mark: tap ripple + check -->
+  <g transform="translate(80 78)">
+    <rect width="88" height="88" rx="21" fill="#0B2D27" stroke="#5EEAD4" stroke-opacity=".25"/>
+    <circle cx="44" cy="44" r="32" fill="none" stroke="#5EEAD4" stroke-width="2.75" opacity=".28"/>
+    <circle cx="44" cy="44" r="22" fill="none" stroke="#5EEAD4" stroke-width="3.3" opacity=".6"/>
+    <path d="M33.7 44.8l7.2 7.2L55.3 36.6" fill="none" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+    <text x="76" y="330" fill="#FFFFFF" font-size="150" font-weight="800" letter-spacing="-6">Diemon</text>
+    <text x="80" y="398" fill="#DCEBE5" font-size="40" font-weight="600" letter-spacing="-.5">Your AI QA engineer for iOS apps</text>
+    <text x="80" y="456" fill="#5EEAD4" font-size="32" font-weight="600">The agent taps. Your checks decide.</text>
+  </g>
+
+  <g transform="translate(80 508)">
+    <rect width="318" height="52" rx="14" fill="#04110E" fill-opacity=".7" stroke="#5EEAD4" stroke-opacity=".3"/>
+    <text x="22" y="34" fill="#DCEBE5" font-family="ui-monospace, SF Mono, Menlo, Consolas, monospace" font-size="22"><tspan fill="#5EEAD4">$</tspan> npm i -g diemon</text>
+  </g>
+  <text x="420" y="541" fill="#7C958C" font-family="ui-sans-serif, -apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="20">Open source · MIT</text>
+
+  <!-- phone with checks -->
+  <g transform="translate(842 62)">
+    <rect width="252" height="512" rx="44" fill="url(#og-phone)" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="1.5"/>
+    <rect x="10" y="10" width="232" height="492" rx="35" fill="#F2F3F5"/>
+    <rect x="88" y="20" width="76" height="22" rx="11" fill="#000"/>
+    <rect x="26" y="62" width="56" height="9" rx="4.5" fill="#0A7A66"/>
+    <rect x="26" y="84" width="96" height="20" rx="5" fill="#111"/>
+    <rect x="22" y="122" width="208" height="132" rx="12" fill="#FFFFFF"/>
+    <rect x="36" y="141" width="44" height="9" rx="4.5" fill="#333"/><rect x="150" y="141" width="64" height="9" rx="4.5" fill="#A0A3AB"/>
+    <line x1="36" y1="166" x2="230" y2="166" stroke="#E4E5E9"/>
+    <rect x="36" y="185" width="76" height="9" rx="4.5" fill="#333"/><rect x="186" y="185" width="28" height="9" rx="4.5" fill="#A0A3AB"/>
+    <line x1="36" y1="210" x2="230" y2="210" stroke="#E4E5E9"/>
+    <rect x="36" y="228" width="80" height="9" rx="4.5" fill="#333"/><rect x="162" y="228" width="52" height="9" rx="4.5" fill="#A0A3AB"/>
+    <rect x="28" y="130" width="196" height="30" rx="8" fill="none" stroke="#16A34A" stroke-width="2.4"/>
+    <rect x="28" y="174" width="196" height="30" rx="8" fill="none" stroke="#16A34A" stroke-width="2.4"/>
+    <rect x="22" y="270" width="208" height="176" rx="12" fill="#FFFFFF"/>
+    <rect x="36" y="290" width="40" height="9" rx="4.5" fill="#333"/>
+    <line x1="36" y1="314" x2="230" y2="314" stroke="#E4E5E9"/>
+    <rect x="36" y="334" width="48" height="9" rx="4.5" fill="#333"/>
+    <line x1="36" y1="358" x2="230" y2="358" stroke="#E4E5E9"/>
+    <rect x="36" y="378" width="44" height="9" rx="4.5" fill="#333"/>
+    <line x1="36" y1="402" x2="230" y2="402" stroke="#E4E5E9"/>
+    <rect x="36" y="420" width="56" height="9" rx="4.5" fill="#333"/>
+    <rect x="94" y="484" width="64" height="5" rx="2.5" fill="#111"/>
+    <!-- tap ripple -->
+    <circle cx="176" cy="189" r="30" fill="none" stroke="#0E8F78" stroke-width="2.5" opacity=".35"/>
+    <circle cx="176" cy="189" r="17" fill="#0E8F78" fill-opacity=".28" stroke="#0E8F78" stroke-width="2.5" opacity=".9"/>
+  </g>
+
+  <!-- check chips -->
+  <g font-family="ui-monospace, SF Mono, Menlo, Consolas, monospace" font-size="18">
+    <g transform="translate(700 214)">
+      <rect width="196" height="46" rx="12" fill="#0F1C18" stroke="#5EEAD4" stroke-opacity=".25"/>
+      <rect x="10" y="10" width="56" height="26" rx="7" fill="#4ADE80" fill-opacity=".16"/>
+      <text x="16" y="29" fill="#4ADE80" font-weight="700">PASS</text>
+      <text x="76" y="29" fill="#DCEBE5">about-name</text>
+    </g>
+    <g transform="translate(728 274)">
+      <rect width="186" height="46" rx="12" fill="#0F1C18" stroke="#5EEAD4" stroke-opacity=".25"/>
+      <rect x="10" y="10" width="56" height="26" rx="7" fill="#4ADE80" fill-opacity=".16"/>
+      <text x="16" y="29" fill="#4ADE80" font-weight="700">PASS</text>
+      <text x="76" y="29" fill="#DCEBE5">about-ios</text>
+    </g>
+  </g>
+</svg>

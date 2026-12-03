@@ -1,0 +1,51 @@
+# Copy to .github/workflows/diemon.yml in your app's repository.
+# Runs the smoke journeys on every pull request, on a macOS runner with Xcode and an iOS simulator.
+# Needs one repository secret: ANTHROPIC_API_KEY (the Claude Code CLI uses it to authenticate in CI).
+name: diemon
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: diemon-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app   # pick one listed on the runner image
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Diemon and Claude Code
+        run: npm i -g diemon @anthropic-ai/claude-code
+
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild -scheme MyApp -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+        # diemon.config.yaml: app.appPath: ./build/Build/Products/Debug-iphonesimulator/MyApp.app
+
+      - name: Check the machine
+        run: diemon doctor
+
+      - name: Run the smoke journeys
+        run: diemon run --tag smoke
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Upload the run folder (reports, screenshots, bug drafts; secrets already redacted)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diemon-runs
+          path: runs/
+          if-no-files-found: ignore

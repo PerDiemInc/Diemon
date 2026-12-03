@@ -1,0 +1,54 @@
+# Copy to .github/workflows/diemon-sync.yml in your app's repository.
+# On every pull request, Diemon reads what the PR changed (git log + diffs against the base branch), flags the
+# journeys it affects and runs the active ones, drafts journeys for new flows, and proposes edits for journeys
+# the change breaks (journeys/<id>.proposed.yaml). Nothing is committed: the sync report and the drafts are
+# uploaded as an artifact for review.
+# Needs one repository secret: ANTHROPIC_API_KEY.
+name: diemon sync
+
+on:
+  pull_request:
+
+concurrency:
+  group: diemon-sync-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # diemon sync diffs against the base branch
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app   # pick one listed on the runner image
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Diemon and Claude Code
+        run: npm i -g diemon @anthropic-ai/claude-code
+
+      - name: Build the app for the simulator
+        run: |
+          xcodebuild -scheme MyApp -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+
+      - name: Sync the journeys with this PR and run the affected ones
+        run: diemon sync --since "origin/${{ github.base_ref }}" --run
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Upload the sync report, journeys (drafts and *.proposed.yaml) and runs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diemon-sync
+          path: |
+            .diemon/sync/
+            journeys/
+            runs/
+          if-no-files-found: ignore

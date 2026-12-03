@@ -1,0 +1,44 @@
+name: Release
+
+# Manual: Actions > Release > Run workflow. Publishes the version in package.json to npm with provenance.
+# Needs the repository secret NPM_TOKEN (an npm automation token with publish rights to diemon).
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Pack and check everything, but do not publish
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write   # npm provenance
+
+jobs:
+  publish:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Schemas are up to date
+        run: node scripts/generate-schemas.mjs && git diff --exit-code schemas/
+      - name: CLI smoke (no device)
+        run: |
+          node dist/cli.js --version
+          mkdir -p "$RUNNER_TEMP/diemon-smoke" && cd "$RUNNER_TEMP/diemon-smoke"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init --example settings
+          node "$GITHUB_WORKSPACE/dist/cli.js" run --dry-run
+      - run: npm pack --dry-run
+      - name: Publish
+        if: ${{ !inputs.dry-run }}
+        run: npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

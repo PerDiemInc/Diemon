@@ -1,0 +1,29 @@
+name: Feature request
+description: An idea for Diemon.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to test or do, and what gets in the way today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you'd like
+      description: How it could work. A sketch of the CLI, config or journey YAML helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Fits Diemon's principles
+      options:
+        - label: Verdicts still come from checks evaluated by code, not from the model's opinion.
+        - label: The agent still gets no shell and no new way around the safety list.

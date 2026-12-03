@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json
+id: app-launches
+title: The app launches to its first screen
+status: active
+start: fresh
+tags: [smoke]
+intent: |-
+  1. Take a snapshot and a screenshot of the first screen. Answer any system prompt by declining.
+  2. Check first-screen. STOP.
+checks:
+  - id: first-screen
+    required: true
+    description: 'Check on the first screen: the app shows its own content, with no error or crash message.'
+    expect: { judged: { question: "Does the screenshot show the app's own first screen, with no error message, blank screen or crash dialog?" } }

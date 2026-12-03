@@ -1,0 +1,252 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://unpkg.com/diemon/schemas/diemon.config.schema.json",
+  "title": "Diemon config",
+  "description": "diemon.config.yaml: the app under test, the simulator, the agent, hooks, logs, safety and the signIn macro.",
+  "type": "object",
+  "properties": {
+    "runsDir": {
+      "default": "runs",
+      "description": "Where run folders go, relative to the config file.",
+      "type": "string",
+      "minLength": 1
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "bundleId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$",
+          "description": "The app's bundle identifier, like com.example.myapp."
+        },
+        "appPath": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A simulator build (.app), relative to the config. Use this or build; neither means a system app."
+        },
+        "build": {
+          "type": "object",
+          "properties": {
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A shell command that builds the app for the simulator."
+            },
+            "output": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Where the command leaves the .app."
+            }
+          },
+          "required": [
+            "command",
+            "output"
+          ],
+          "additionalProperties": false
+        },
+        "urlSchemes": {
+          "default": [],
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9+.-]{0,63}$"
+          }
+        }
+      },
+      "required": [
+        "bundleId"
+      ],
+      "additionalProperties": false,
+      "description": "The app under test."
+    },
+    "simulator": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "device": {
+          "default": "iPhone 16",
+          "description": "Simulator model; SimLock leases a matching simulator.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9 ._()+-]{0,63}$"
+        },
+        "runtime": {
+          "type": "string",
+          "pattern": "^(?:iOS\\s*)?\\d+(?:\\.\\d+){0,2}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "agent": {
+      "description": "The headless claude -p agent.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "model": {
+          "default": "sonnet",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:[\\]-]{0,99}$"
+        },
+        "judgeModel": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:[\\]-]{0,99}$"
+        },
+        "maxTurns": {
+          "default": 80,
+          "description": "Upper limit on agent turns per journey.",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 1000
+        },
+        "timeoutMinutes": {
+          "default": 15,
+          "description": "Upper limit on time per journey.",
+          "type": "number",
+          "minimum": 1,
+          "maximum": 240
+        }
+      },
+      "additionalProperties": false
+    },
+    "hooks": {
+      "description": "Optional shell commands Diemon runs on the host (never the agent). A failing hook makes the journey BLOCKED.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "beforeRun": {
+          "default": "",
+          "type": "string"
+        },
+        "beforeJourney": {
+          "default": "",
+          "type": "string"
+        },
+        "afterRun": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "logs": {
+      "default": {},
+      "description": "Named log files that log checks read (source: <name>), relative to the config.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,39}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "safety": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "neverPress": {
+          "default": [
+            "Pay",
+            "Place order",
+            "Buy",
+            "Purchase",
+            "Delete account",
+            "Subscribe"
+          ],
+          "description": "Button labels the agent may never press (case-insensitive prefixes).",
+          "maxItems": 200,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "secrets": {
+          "default": [
+            ".env"
+          ],
+          "description": "Files whose values are redacted from every log and report.",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "signIn": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tap": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "tap"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "into": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "type",
+                  "into"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "waitFor": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "timeoutSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 300
+                  }
+                },
+                "required": [
+                  "waitFor"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "steps"
+      ],
+      "additionalProperties": false,
+      "description": "A macro (tap, type + into, waitFor) replayed without a model before start: signed-in journeys."
+    }
+  },
+  "required": [
+    "app"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diemon: your AI QA engineer for iOS apps</title>
+<meta name="description" content="Diemon is an open-source AI QA engineer for iOS apps. It explores your app, writes tests from plain English, taps through them in the simulator and keeps them current as your code changes. Checks you write, evaluated by code, decide PASS or FAIL. MIT licensed.">
+<meta name="theme-color" content="#F5F7F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#07100D" media="(prefers-color-scheme: dark)">
+<!-- Maintainers: most networks only render PNG or JPEG cards; consider exporting images/og.svg to a 1200x630 images/og.png and pointing og:image and twitter:image at it. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Diemon">
+<meta property="og:title" content="Diemon: your AI QA engineer for iOS apps">
+<meta property="og:description" content="The agent taps. Your checks decide. An open-source AI QA engineer that explores your iOS app, writes tests from plain English, runs them in the simulator and keeps them current.">
+<meta property="og:url" content="https://perdieminc.github.io/Diemon/">
+<meta property="og:image" content="https://perdieminc.github.io/Diemon/images/og.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Diemon logo, the words 'Your AI QA engineer for iOS apps' and a phone with two passing checks">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Diemon: your AI QA engineer for iOS apps">
+<meta name="twitter:description" content="The agent taps. Your checks decide. Open source, MIT.">
+<meta name="twitter:image" content="https://perdieminc.github.io/Diemon/images/og.svg">
+<link rel="icon" href="images/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<script>
+  document.documentElement.className += ' js' + (window.matchMedia && !matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window ? ' motion' : '');
+</script>
+<style>
+:root{
+  --bg:#F5F7F2;--bg-2:#ECF1EA;--surface:#FFFFFF;--surface-2:#F8FAF6;
+  --ink:#0C1A16;--muted:#45574F;--faint:#5C6E67;--line:#DFE6DC;--line-2:#CBD6CC;
+  --accent:#0E8F78;--accent-ink:#0A6B5A;--accent-soft:#DCF3EC;--accent-glow:rgba(14,143,120,.20);
+  --pass:#15803D;--pass-soft:#DCFCE7;--fail:#C2261E;--fail-soft:#FDE4E2;
+  --warn:#975606;--warn-soft:#FEF0D7;--block:#525D68;--block-soft:#ECEFF2;
+  --term:#07130F;--term-2:#0D1E19;--term-ink:#DCEBE5;--term-faint:#86A096;--term-line:rgba(94,234,212,.12);
+  --t-acc:#5EEAD4;--t-pass:#4ADE80;--t-fail:#F87171;--t-str:#FCD9A8;--t-key:#93C5FD;
+  --d-add:rgba(74,222,128,.13);--d-del:rgba(248,113,113,.13);
+  --noise:.05;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --r-xs:6px;--r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:22px;
+  --ring:inset 0 0 0 1px var(--line);--ring-2:inset 0 0 0 1px var(--line-2);
+  --sh-sm:0 1px 2px rgba(4,20,16,.06);--sh-md:0 1px 2px rgba(4,20,16,.05),0 16px 36px -22px rgba(4,20,16,.30);--sh-lg:0 2px 4px rgba(4,20,16,.06),0 40px 80px -40px rgba(4,20,16,.50);
+  --t-xs:12.5px;--t-sm:14px;--t-base:15.5px;--t-md:18px;--t-lg:21px;--t-lead:clamp(17px,1.35vw,19px);
+  --t-h2:clamp(32px,3.7vw,48px);--t-h1:clamp(44px,5.4vw,76px);
+  --sec:clamp(88px,10vw,136px);--sec-head:56px;
+  --head:68px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#07100D;--bg-2:#0B1713;--surface:#0F1C18;--surface-2:#122420;
+    --ink:#E6F0EC;--muted:#A3B6AE;--faint:#8A9F97;--line:#1C2E28;--line-2:#284039;
+    --accent:#2DD4BF;--accent-ink:#5EEAD4;--accent-soft:rgba(45,212,191,.12);--accent-glow:rgba(45,212,191,.16);
+    --pass:#4ADE80;--pass-soft:rgba(74,222,128,.13);--fail:#F87171;--fail-soft:rgba(248,113,113,.14);
+    --warn:#FBBF24;--warn-soft:rgba(251,191,36,.13);--block:#A8B3BD;--block-soft:rgba(168,179,189,.13);
+    --term:#050C0A;--term-2:#0A1814;
+    --noise:.07;
+    --sh-sm:0 1px 2px rgba(0,0,0,.4);--sh-md:0 1px 2px rgba(0,0,0,.35),0 18px 40px -22px rgba(0,0,0,.7);--sh-lg:0 2px 4px rgba(0,0,0,.4),0 40px 80px -36px rgba(0,0,0,.8);
+    --ring:inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.03);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#07100D;--bg-2:#0B1713;--surface:#0F1C18;--surface-2:#122420;
+  --ink:#E6F0EC;--muted:#A3B6AE;--faint:#8A9F97;--line:#1C2E28;--line-2:#284039;
+  --accent:#2DD4BF;--accent-ink:#5EEAD4;--accent-soft:rgba(45,212,191,.12);--accent-glow:rgba(45,212,191,.16);
+  --pass:#4ADE80;--pass-soft:rgba(74,222,128,.13);--fail:#F87171;--fail-soft:rgba(248,113,113,.14);
+  --warn:#FBBF24;--warn-soft:rgba(251,191,36,.13);--block:#A8B3BD;--block-soft:rgba(168,179,189,.13);
+  --term:#050C0A;--term-2:#0A1814;
+  --noise:.07;
+  --sh-sm:0 1px 2px rgba(0,0,0,.4);--sh-md:0 1px 2px rgba(0,0,0,.35),0 18px 40px -22px rgba(0,0,0,.7);--sh-lg:0 2px 4px rgba(0,0,0,.4),0 40px 80px -36px rgba(0,0,0,.8);
+  --ring:inset 0 0 0 1px var(--line),inset 0 1px 0 rgba(255,255,255,.03);
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(var(--head) + 12px)}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{position:relative;margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:var(--noise);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+img,svg{display:block;max-width:100%}
+a{color:inherit}
+p{margin:0}
+code,pre{font-family:var(--mono)}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r-xs)}
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip{position:absolute;left:12px;top:-64px;z-index:100;padding:10px 16px;border-radius:var(--r-sm);background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none}
+.skip:focus{top:10px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+.ic{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#top-sentinel{position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none}
+
+/* ---------- Header (shrinks on scroll with transforms only) ---------- */
+.head{position:sticky;top:0;z-index:50;height:var(--head);pointer-events:none}
+.head::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:saturate(140%) blur(14px);backdrop-filter:saturate(140%) blur(14px);border-bottom:1px solid var(--line);transform-origin:top;transition:transform .35s var(--ease)}
+.head.small::before{transform:scaleY(.82)}
+.head-row{position:relative;display:flex;align-items:center;gap:24px;height:100%;pointer-events:auto;transition:transform .35s var(--ease)}
+.head.small .head-row{transform:translateY(-6px)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:700 20px/1 var(--display);letter-spacing:-.02em}
+.brand img{width:30px;height:30px;border-radius:var(--r-sm);transition:transform .35s var(--ease)}
+.head.small .brand img{transform:scale(.86)}
+.nav{margin-left:auto;display:flex;align-items:center;gap:22px}
+.nav a{font:500 var(--t-sm)/1 var(--sans);text-decoration:none;color:var(--muted);transition:color .2s}
+.nav a:hover{color:var(--ink)}
+.nav .gh{display:inline-flex;align-items:center;gap:8px;color:var(--ink);padding:9px 14px;border-radius:var(--r-sm);box-shadow:var(--ring-2);background:var(--surface)}
+.nav .gh svg{width:16px;height:16px;fill:currentColor}
+@media (max-width:980px){.nav .opt{display:none}.nav{gap:16px}}
+
+/* ---------- Buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 22px;border-radius:var(--r-md);font:600 var(--t-base)/1 var(--sans);text-decoration:none;transition:transform .2s var(--ease),background-color .2s,box-shadow .2s}
+.btn:active{transform:scale(.97)}
+.btn svg{width:17px;height:17px}
+.btn-primary{background:var(--ink);color:var(--bg);box-shadow:0 14px 34px -14px var(--accent-glow)}
+.btn-primary:hover{background:var(--accent-ink);color:#fff}
+.btn-ghost{color:var(--ink);box-shadow:var(--ring-2);background:var(--surface)}
+.btn-ghost:hover{box-shadow:inset 0 0 0 1px var(--accent)}
+.btn-ghost svg{fill:currentColor}
+.btn-primary svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;isolation:isolate;overflow:clip;padding:clamp(44px,8vh,88px) 0 72px}
+.hero::before{content:"";position:absolute;z-index:-1;left:62%;top:-360px;width:min(1300px,170vw);aspect-ratio:1.5;transform:translateX(-50%);background:radial-gradient(closest-side,var(--accent-glow),transparent 72%)}
+.hero::after{content:"";position:absolute;z-index:-1;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(60% 55% at 70% 30%,#000,transparent 75%);mask-image:radial-gradient(60% 55% at 70% 30%,#000,transparent 75%);opacity:.6}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) 540px;gap:48px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;padding:7px 14px;border-radius:99px;font:500 13px/1 var(--mono);color:var(--accent-ink);background:var(--surface);box-shadow:var(--ring-2)}
+.eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--pass);box-shadow:0 0 0 4px var(--pass-soft)}
+h1{margin:22px 0 18px;font-weight:800;font-size:clamp(42px,5.6vw,76px);line-height:1;letter-spacing:-.045em}
+h1 em{font-style:normal;color:var(--accent-ink);background:linear-gradient(100deg,var(--accent-ink),var(--accent));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.tagline{font:700 clamp(22px,2.4vw,30px)/1.2 var(--display);letter-spacing:-.025em;color:var(--ink)}
+.tagline span{color:var(--accent-ink)}
+.lead{max-width:560px;margin-top:16px;font-size:clamp(17px,1.4vw,19px);line-height:1.6;color:var(--muted);text-wrap:pretty}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.install{display:inline-flex;align-items:center;gap:10px;max-width:100%;margin-top:18px;padding:6px 6px 6px 16px;border-radius:var(--r-md);background:var(--term);color:var(--term-ink);box-shadow:0 0 0 1px var(--term-line)}
+.install code{font-size:14.5px;white-space:nowrap;overflow-x:auto}
+.install .pr{color:var(--t-acc)}
+.req{margin-top:16px;font:400 13.5px/1.5 var(--mono);color:var(--faint)}
+
+/* Stage: phone + terminal + chips */
+.stage{position:relative;height:610px}
+.phone-col{position:absolute;right:0;top:0}
+.stage .term{position:absolute;left:0;bottom:0;width:400px;z-index:7}
+.chips{position:absolute;z-index:6;left:24px;top:64px;margin:0;padding:0;list-style:none;display:grid;gap:10px;justify-items:start}
+
+/* Terminal */
+.term{margin:0;border-radius:var(--r-lg);overflow:hidden;background:var(--term);color:var(--term-ink);box-shadow:0 0 0 1px var(--term-line),var(--sh-lg)}
+.term-bar{display:flex;align-items:center;gap:7px;height:40px;padding:0 10px 0 16px;border-bottom:1px solid var(--term-line);font:500 12.5px/1 var(--sans);color:var(--term-faint)}
+.term-bar i{width:10px;height:10px;border-radius:50%;background:#1A2D27}
+.term-bar .tt{margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term-bar .badge{margin-left:auto}
+.term pre{margin:0;padding:18px 20px 22px;font-size:13px;line-height:1.75;white-space:pre;overflow-x:auto}
+.term .ln{display:block;min-height:1.75em}
+.pr{color:var(--t-acc)}
+.cm{color:var(--term-faint)}
+.ok{color:var(--t-pass)}
+.dim{color:var(--term-faint)}
+.tag{display:inline-block;padding:0 6px;border-radius:var(--r-xs);font-weight:600}
+.tag.pass{color:#052E16;background:var(--t-pass)}
+.tag.fail{color:#450A0A;background:var(--t-fail)}
+.typed{display:inline-block;vertical-align:bottom}
+.caret{display:inline-block;width:.55em;height:1.15em;margin-left:2px;vertical-align:-3px;background:var(--t-acc);opacity:0}
+.live{display:inline-block;width:7px;height:7px;margin-left:8px;border-radius:50%;background:var(--t-acc);vertical-align:1px;opacity:0}
+.motion #hero-term .ln{opacity:0;transform:translateY(4px);transition:opacity .3s var(--ease),transform .3s var(--ease)}
+.motion #hero-term .ln.on{opacity:1;transform:none}
+.motion #hero-term .typed{clip-path:inset(0 100% 0 0)}
+.motion #hero-term .ln.on .typed{animation:typing 1.1s steps(34,end) forwards}
+.motion #hero-term .ln.typing .caret{animation:blink .7s steps(1) infinite}
+.motion #hero-term.running .live{animation:pulse 1s ease-in-out infinite}
+@keyframes typing{to{clip-path:inset(0 0 0 0)}}
+@keyframes blink{0%{opacity:1}50%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:none}}
+
+/* Phone (drawn) */
+.phone{position:relative;width:280px;height:572px;padding:10px;border-radius:46px;background:linear-gradient(150deg,#26332F,#0B1311 40%,#1A2622);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.12),var(--sh-lg)}
+.scr{position:relative;height:100%;border-radius:37px;overflow:hidden;background:#F2F3F5;color:#111;font:400 13px/1.3 var(--sans)}
+.island{position:absolute;z-index:5;top:10px;left:50%;width:84px;height:24px;margin-left:-42px;border-radius:20px;background:#000}
+.sbar{position:absolute;z-index:4;top:14px;left:26px;right:22px;display:flex;justify-content:space-between;font-weight:600;font-size:12.5px}
+.sbar b{display:block;width:20px;height:9px;border-radius:3px;box-shadow:inset 0 0 0 1.2px #111;position:relative}
+.sbar b::after{content:"";position:absolute;inset:2px 5px 2px 2px;background:#111;border-radius:1px}
+.view{position:absolute;inset:0;padding:54px 14px 0;transition:transform .45s var(--ease),opacity .45s var(--ease)}
+.vt{position:relative;display:inline-block;font:700 24px/1.1 var(--sans);letter-spacing:-.02em;margin:10px 4px 14px;padding:0 2px}
+.navb{position:relative;display:inline-flex;align-items:center;gap:4px;color:#0A7A66;font-size:14px;margin:2px 2px 0;padding:2px}
+.navb svg{width:12px;height:12px}
+.grp{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:14px}
+.row{position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:13.5px}
+.row+.row::before{content:"";position:absolute;left:14px;right:0;top:0;height:1px;background:#E4E5E9}
+.row .v{margin-left:auto;color:#6E727C}
+.row .chev{margin-left:auto;width:8px;height:12px;color:#B8BAC2}
+.row.pressed{background:#E3E5EA}
+.ico{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff}
+.ico svg{width:14px;height:14px}
+/* snapshot bounding boxes + check hits */
+.row::after,.vt::after,.navb::after{content:"";position:absolute;inset:3px 4px;border:1.5px dashed #0E8F78;border-radius:7px;opacity:0;transition:opacity .25s}
+.hit{position:absolute;inset:2px 3px;border:2px solid #16A34A;border-radius:8px;background:rgba(22,163,74,.07);opacity:0;transform:scale(.96);transition:opacity .3s,transform .3s var(--ease);pointer-events:none}
+.hit.on{opacity:1;transform:none}
+.scan{position:absolute;inset:0;z-index:8;pointer-events:none;opacity:0;transition:opacity .2s}
+.scan-line{position:absolute;left:0;right:0;top:0;height:70px;background:linear-gradient(180deg,transparent,rgba(94,234,212,.28) 85%,rgba(14,143,120,.9) 100%);transform:translateY(-80px)}
+.scan-tag{position:absolute;top:44px;left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:99px;background:#07130F;color:#5EEAD4;font:600 10.5px/1 var(--mono);letter-spacing:.04em;white-space:nowrap}
+.scr.snapping .scan{opacity:1}
+.scr.snapping .scan-line{animation:scan .9s var(--ease) forwards}
+.scr.snapping .cur .row::after,.scr.snapping .cur .vt::after,.scr.snapping .cur .navb::after{opacity:1}
+@keyframes scan{from{transform:translateY(-80px)}to{transform:translateY(560px)}}
+.finger{position:absolute;z-index:9;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(14,143,120,.22);box-shadow:0 0 0 2px rgba(14,143,120,.55);opacity:0;transition:transform .55s var(--ease),opacity .3s;pointer-events:none}
+.finger.show{opacity:1}
+.finger i{position:absolute;inset:0;border-radius:50%;border:2px solid #0E8F78;opacity:0}
+/* views: which one shows */
+.v-set,.v-gen{opacity:0;transform:translateX(-36px)}
+.v-about{opacity:1}
+html:not(.motion) .v-set,html:not(.motion) .v-gen{visibility:hidden}
+.motion .scr .view{opacity:0;transform:translateX(44px)}
+.motion .scr[data-screen="settings"] .v-set,.motion .scr[data-screen="general"] .v-gen,.motion .scr[data-screen="about"] .v-about{opacity:1;transform:none}
+.motion .scr[data-screen="general"] .v-set,.motion .scr[data-screen="about"] .v-set,.motion .scr[data-screen="about"] .v-gen{transform:translateX(-36px)}
+html:not(.motion) .hit-static{opacity:1;transform:none}
+
+.chip{display:inline-flex;align-items:center;gap:9px;padding:7px 12px 7px 7px;border-radius:12px;background:var(--surface);color:var(--ink);font:500 12.5px/1 var(--mono);box-shadow:0 0 0 1px var(--line),var(--sh-md);white-space:nowrap;transition:transform .35s var(--ease)}
+.chip .b{display:grid;font:700 11px/1 var(--mono)}
+.chip .b>*{grid-area:1/1;padding:5px 6px;border-radius:6px;text-align:center;transition:opacity .25s}
+.chip .wait{color:var(--faint);background:var(--block-soft);opacity:0}
+.chip .pass{color:var(--pass);background:var(--pass-soft)}
+.chip small{font:500 10.5px/1 var(--mono);color:var(--faint)}
+.motion .chip .wait{opacity:1}
+.motion .chip .pass{opacity:0}
+.motion .chip.done .wait{opacity:0}
+.motion .chip.done .pass{opacity:1}
+.motion .chip.done{animation:pop .45s var(--ease)}
+@keyframes pop{40%{transform:scale(1.07)}}
+
+/* ---------- Stats ---------- */
+.stats{position:relative;padding:8px 0 64px}
+.stats-card{display:grid;grid-template-columns:1.25fr repeat(3,minmax(0,1fr));align-items:stretch;border-radius:var(--r-xl);background:var(--surface);box-shadow:var(--ring),var(--sh-lg);overflow:hidden}
+.stats-intro{padding:28px 28px 26px;background:linear-gradient(140deg,#0F4A40,#061A16);color:#DCEBE5}
+.stats-intro .kicker{color:#5EEAD4;margin-bottom:10px}
+.stats-intro h2{font-size:26px;line-height:1.15;letter-spacing:-.025em;color:#fff}
+.stats-intro p{margin-top:10px;font-size:var(--t-sm);line-height:1.55;color:#B9CEC6}
+.stat{padding:28px 24px 26px;border-left:1px solid var(--line)}
+.stat-n{display:block;font:800 clamp(40px,4.4vw,56px)/1 var(--display);letter-spacing:-.04em;color:var(--ink);font-variant-numeric:tabular-nums}
+.stat-n em{font-style:normal;color:var(--accent-ink)}
+.stat p{margin-top:10px;font-size:var(--t-sm);line-height:1.5;color:var(--muted)}
+
+/* ---------- Sections ---------- */
+.sec{padding:104px 0}
+.sec.alt{background:var(--bg-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.kicker{font:500 12.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:14px}
+h2{font-weight:700;font-size:clamp(30px,4.2vw,50px);line-height:1.06;letter-spacing:-.035em;max-width:800px}
+.sub{margin-top:16px;max-width:660px;font-size:var(--t-md);line-height:1.6;color:var(--muted);text-wrap:pretty}
+p code,li code{overflow-wrap:anywhere}
+.sub code,.card p code,.tile p code,.faq code,.qs p code,.lp p code,.note code,.st p code,.cmp code,.caption code,.talk p code{font-size:.86em;padding:2px 6px;border-radius:var(--r-xs);background:var(--accent-soft);color:var(--accent-ink)}
+
+/* ---------- The QA engineer loop ---------- */
+.loop-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px;align-items:start}
+.loop-head{position:sticky;top:calc(var(--head) + 32px)}
+.loop-cycle{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:28px;font:500 13px/1 var(--mono);color:var(--muted)}
+.loop-cycle span{padding:7px 10px;border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--ring)}
+.loop-cycle svg{width:14px;height:14px;color:var(--faint)}
+.loop{position:relative;list-style:none;margin:0;padding:0 0 0 0;display:grid;gap:18px}
+.loop::before,.loop-fill{content:"";position:absolute;left:43px;top:44px;bottom:44px;width:2px;border-radius:var(--r-xs);background:var(--line-2)}
+.loop-fill{background:linear-gradient(var(--accent),var(--accent-ink));transform-origin:top;transform:scaleY(1)}
+.motion .loop-fill{transform:scaleY(0);transition:transform .8s var(--ease)}
+.lp{position:relative;display:grid;grid-template-columns:88px minmax(0,1fr);gap:20px;align-items:start;padding:18px 20px 20px 0}
+.lp-art{position:relative;z-index:1;width:88px;height:88px;border-radius:var(--r-xl);display:grid;place-items:center;background:var(--surface);box-shadow:var(--ring-2),var(--sh-md);color:var(--accent-ink)}
+.lp-art svg{width:60px;height:60px;overflow:visible}
+.lp-art .a1,.lp-art .a2,.lp-art .a3{transform-box:fill-box;transform-origin:center}
+.lp-n{font:600 12px/1 var(--mono);color:var(--faint);letter-spacing:.06em}
+.lp h3{margin:8px 0 8px;font-size:var(--t-lg);font-weight:600;letter-spacing:-.02em}
+.lp p{font-size:var(--t-base);line-height:1.6;color:var(--muted)}
+.lp-cmd{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:8px 12px;border-radius:var(--r-sm);background:var(--term);color:var(--term-ink);font:500 13px/1.3 var(--mono);box-shadow:0 0 0 1px var(--term-line);max-width:100%;overflow-x:auto;white-space:nowrap}
+.lp-cmd .pr{flex:none}
+.motion .lp{opacity:.001;transform:translateY(22px);transition:opacity .6s var(--ease),transform .7s var(--ease)}
+.motion .lp.in{opacity:1;transform:none}
+.motion .lp .a1{opacity:0;transform:scale(.85);transition:opacity .5s .15s,transform .6s .15s var(--ease)}
+.motion .lp .a2{opacity:0;transform:translateY(6px);transition:opacity .5s .4s,transform .6s .4s var(--ease)}
+.motion .lp .a3{opacity:0;transform:scale(.6);transition:opacity .45s .7s,transform .55s .7s var(--ease)}
+.motion .lp.in .a1,.motion .lp.in .a2,.motion .lp.in .a3{opacity:1;transform:none}
+.motion .lp.in .spin{animation:spin 6s linear 1.2s infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Author (English to journey) ---------- */
+.au-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;margin-top:52px;align-items:start}
+.au-side{display:grid;gap:16px;min-width:0}
+.au-facts{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.au-facts li{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:var(--r-md);background:var(--surface);box-shadow:var(--ring);font-size:var(--t-base);line-height:1.5;color:var(--muted)}
+.au-facts li svg{width:20px;height:20px;margin-top:1px;color:var(--accent-ink)}
+.au-facts b{color:var(--ink);font-weight:600}
+.code{border-radius:var(--r-lg);overflow:hidden;background:var(--term);color:var(--term-ink);box-shadow:0 0 0 1px var(--term-line),var(--sh-lg);min-width:0}
+.code pre{margin:0;padding:18px 20px 22px;font-size:13px;line-height:1.7;white-space:pre;overflow-x:auto}
+.y-k{color:var(--t-key)}
+.y-s{color:var(--t-str)}
+.y-c{color:var(--term-faint)}
+.y-v{color:var(--t-acc)}
+.y-hl{display:inline-block;margin:0 -6px;padding:0 6px;border-radius:var(--r-xs);background:rgba(94,234,212,.08)}
+.yl{display:block}
+.y-draft{display:inline-block;margin:0 -6px;padding:0 6px;border-radius:var(--r-xs);background:rgba(251,191,36,.14)}
+.badge.draft{color:#FBBF24;background:rgba(251,191,36,.14)}
+.motion #author .typed{clip-path:inset(0 100% 0 0)}
+.motion #author.in .typed{animation:typing .9s steps(14,end) .3s forwards}
+.motion #author .yl{opacity:0;transform:translateX(-6px);transition:opacity .35s var(--ease),transform .35s var(--ease);transition-delay:calc(1.3s + var(--i,0) * 70ms)}
+.motion #author.in .yl{opacity:1;transform:none}
+.motion #author .yaml-card{opacity:.001;transform:translateY(16px);transition:opacity .5s 1.1s,transform .6s 1.1s var(--ease)}
+.motion #author.in .yaml-card{opacity:1;transform:none}
+.note{margin-top:18px;font-size:var(--t-base);color:var(--muted);max-width:720px}
+
+/* ---------- Adapt (diff demo) ---------- */
+.adapt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:52px 0 0;padding:0;list-style:none}
+.st{position:relative;display:flex;flex-direction:column;gap:12px;min-width:0}
+.st-h{display:flex;align-items:center;gap:10px;font:600 var(--t-base)/1.3 var(--sans)}
+.st-h .num{flex:none}
+.st p{font-size:var(--t-sm);line-height:1.55;color:var(--muted)}
+.st .code pre{font-size:12.5px;padding:14px 16px 16px}
+.d-del,.d-add{display:block;margin:0 -16px;padding:0 16px;position:relative}
+.d-del{background:var(--d-del);color:#FCA5A5}
+.d-add{background:var(--d-add);color:#BBF7D0}
+.d-sign{display:inline-block;width:1.4ch;user-select:none}
+.files{display:block;color:var(--term-faint)}
+.new{color:var(--t-pass)}
+.motion .adapt .st{opacity:.001;transform:translateY(18px);transition:opacity .55s var(--ease),transform .65s var(--ease)}
+.motion .adapt .st:nth-child(2){transition-delay:1.1s}
+.motion .adapt .st:nth-child(3){transition-delay:2.4s}
+.motion .adapt.in .st{opacity:1;transform:none}
+.motion .adapt .d-add{opacity:0;transform:translateX(-8px);transition:opacity .4s,transform .45s var(--ease)}
+.motion .adapt .st:nth-child(1) .d-add{transition-delay:.7s}
+.motion .adapt .st:nth-child(2) .d-add{transition-delay:2s}
+.motion .adapt.in .d-add{opacity:1;transform:none}
+.motion .adapt .d-del{transition:opacity .4s}
+.motion .adapt .st:nth-child(3) .ln{opacity:0;transition:opacity .35s}
+.motion .adapt .st:nth-child(3) .ln:nth-child(1){transition-delay:2.8s}
+.motion .adapt .st:nth-child(3) .ln:nth-child(2){transition-delay:3.2s}
+.motion .adapt .st:nth-child(3) .ln:nth-child(3){transition-delay:3.7s}
+.motion .adapt .st:nth-child(3) .ln:nth-child(4){transition-delay:4.1s}
+.motion .adapt.in .st:nth-child(3) .ln{opacity:1}
+.arrow{position:absolute;right:-14px;top:15px;width:14px;height:14px;color:var(--faint)}
+
+/* ---------- How it works ---------- */
+.steps{list-style:none;margin:52px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{position:relative;padding:26px 24px 26px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--ring)}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:var(--r-sm);font:700 15px/1 var(--mono);color:var(--accent-ink);background:var(--accent-soft)}
+.card h3{margin:16px 0 8px;font-size:var(--t-lg);font-weight:600;letter-spacing:-.02em}
+.card p{font-size:var(--t-base);line-height:1.6;color:var(--muted)}
+.mini{margin-top:20px;padding:12px 14px;border-radius:var(--r-md);background:var(--term);color:var(--term-ink);font:400 12.5px/1.7 var(--mono);white-space:pre;overflow-x:auto}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin:20px 0 0;padding:0;list-style:none}
+.tools li{font:500 12px/1 var(--mono);padding:6px 8px;border-radius:var(--r-xs);background:var(--surface-2);box-shadow:var(--ring);color:var(--muted)}
+.tools li.x{color:var(--fail);background:var(--fail-soft);box-shadow:none;text-decoration:line-through}
+.kinds{display:grid;gap:6px;margin:20px 0 0;padding:0;list-style:none}
+.kinds li{display:flex;gap:10px;align-items:baseline;font-size:var(--t-sm);color:var(--muted)}
+.kinds b{flex:none;min-width:68px;font:600 12px/1 var(--mono);color:var(--accent-ink)}
+.verdicts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.vd{display:flex;flex-direction:column;gap:8px;padding:18px 18px 20px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--ring)}
+.vd-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 var(--mono);letter-spacing:.04em;padding:6px 8px;border-radius:var(--r-xs)}
+.badge.pass{color:var(--pass);background:var(--pass-soft)}
+.badge.fail{color:var(--fail);background:var(--fail-soft)}
+.badge.inc{color:var(--warn);background:var(--warn-soft)}
+.badge.blk{color:var(--block);background:var(--block-soft)}
+.exit{font:500 12px/1 var(--mono);color:var(--faint)}
+.vd p{font-size:var(--t-sm);line-height:1.5;color:var(--muted)}
+.vlabel{margin-top:40px;font:600 var(--t-base)/1.3 var(--sans);color:var(--ink)}
+
+/* ---------- Journey + report ---------- */
+.jr{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:20px;margin-top:52px;align-items:start}
+.report{border-radius:var(--r-lg);overflow:hidden;background:var(--surface);box-shadow:var(--ring),var(--sh-lg)}
+.r-tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.r-tab{flex:1;height:36px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);font:600 var(--t-sm)/1 var(--sans);cursor:pointer}
+.r-tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 2px 6px -3px rgba(0,0,0,.18)}
+.r-tabs[hidden]{display:none}
+.r-head{display:flex;align-items:center;gap:12px;padding:18px 20px 4px}
+.r-head h3{font:600 15px/1.3 var(--mono);letter-spacing:0}
+.r-head .badge{margin-left:auto}
+.r-meta{padding:0 20px;font-size:var(--t-sm);color:var(--faint)}
+.r-body{display:grid;grid-template-columns:104px minmax(0,1fr);gap:18px;padding:18px 20px}
+.thumb{width:104px;height:auto;border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 24px -16px rgba(0,0,0,.4)}
+.ck{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+.ck li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 12px;border-radius:var(--r-md);background:var(--surface-2);box-shadow:var(--ring)}
+.ck .badge{padding:5px 7px;font-size:11px}
+.ck b{font:600 13px/1.4 var(--mono);overflow-wrap:anywhere}
+.ck small{grid-column:2;font-size:12.5px;line-height:1.45;color:var(--faint)}
+.ck .opt{font:500 10.5px/1 var(--mono);color:var(--faint);margin-left:6px}
+.r-foot{display:flex;flex-wrap:wrap;gap:6px;padding:14px 20px 20px;border-top:1px solid var(--line)}
+.r-foot span{display:inline-flex;align-items:center;gap:6px;font:500 12px/1 var(--mono);padding:7px 9px;border-radius:var(--r-sm);background:var(--surface-2);box-shadow:var(--ring);color:var(--muted)}
+.r-foot span svg{width:13px;height:13px}
+.r-foot span.bug{color:var(--fail);background:var(--fail-soft);box-shadow:none}
+.report[data-state="pass"] .is-fail,.report[data-state="fail"] .is-pass{display:none}
+.caption{margin-top:14px;font-size:var(--t-sm);color:var(--muted)}
+
+/* ---------- Comparison ---------- */
+.cmp-wrap{margin-top:48px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--ring);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cmp{width:100%;min-width:760px;border-collapse:separate;border-spacing:0;font-size:var(--t-base);line-height:1.5}
+.cmp th,.cmp td{padding:16px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.cmp tr:last-child th,.cmp tr:last-child td{border-bottom:0}
+.cmp thead th{font:600 var(--t-sm)/1.35 var(--sans);color:var(--ink);background:var(--surface-2)}
+.cmp thead th small{display:block;margin-top:4px;font:400 12.5px/1.4 var(--sans);color:var(--faint)}
+.cmp tbody th{width:19%;font:600 var(--t-sm)/1.4 var(--sans);color:var(--ink)}
+.cmp td{color:var(--muted);width:27%}
+.cmp .q{background:var(--accent-soft);color:var(--ink)}
+.cmp thead .q{background:var(--accent-soft);color:var(--accent-ink)}
+.cmp thead .q img{display:inline-block;width:20px;height:20px;border-radius:var(--r-xs);vertical-align:-4px;margin-right:6px}
+.cmp .no::before,.cmp .yes::before{display:inline-block;width:1.2em;font-weight:700}
+.cmp .no::before{content:"\2715";color:var(--fail)}
+.cmp .yes::before{content:"\2713";color:var(--pass)}
+.cmp-note{margin-top:14px;font-size:var(--t-sm);color:var(--faint)}
+
+/* ---------- Features ---------- */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:52px}
+.tile{display:flex;flex-direction:column;padding:22px 22px 24px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--ring);transition:box-shadow .25s,transform .3s var(--ease)}
+.tile:hover{box-shadow:var(--ring-2),var(--sh-md);transform:translateY(-4px)}
+.ti{width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink)}
+.ti svg{width:19px;height:19px}
+.tile h3{margin:16px 0 6px;font-size:var(--t-md);font-weight:600;letter-spacing:-.015em}
+.tile p{font-size:var(--t-base);line-height:1.55;color:var(--muted)}
+.tile.new-t .ti{background:var(--term);color:var(--t-acc)}
+
+/* ---------- Quick start ---------- */
+.qs-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:52px;align-items:start}
+.qs h3{font-size:var(--t-lg);font-weight:600;letter-spacing:-.02em}
+.qs>p{margin-top:8px;color:var(--muted);font-size:var(--t-base)}
+.qs{min-width:0}
+.qs ol{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;counter-reset:q}
+.qs li{counter-increment:q}
+.qs li>p{position:relative;padding-left:32px;font-size:var(--t-base);line-height:1.5;color:var(--muted);margin-bottom:8px}
+.qs li>p::before{content:counter(q);position:absolute;left:0;top:0;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:var(--r-xs);font:700 12px/1 var(--mono);color:var(--accent-ink);background:var(--accent-soft)}
+.cb{position:relative;display:flex;align-items:flex-start;gap:8px;border-radius:var(--r-md);background:var(--term);color:var(--term-ink);box-shadow:0 0 0 1px var(--term-line)}
+.cb pre{flex:1;min-width:0;margin:0;padding:13px 16px;font-size:13.5px;line-height:1.65;white-space:pre;overflow-x:auto}
+.copy{flex:none;margin:7px 7px 0 0;height:30px;padding:0 11px;border-radius:var(--r-sm);border:0;background:rgba(94,234,212,.12);color:var(--t-acc);font:600 12.5px/1 var(--sans);cursor:pointer;transition:background-color .2s}
+.install .copy{margin:0}
+.copy:hover{background:rgba(94,234,212,.22)}
+.copy.done{background:rgba(74,222,128,.2);color:var(--t-pass)}
+.copy[hidden]{display:none}
+.more{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-weight:600;font-size:var(--t-base);color:var(--accent-ink);text-decoration:none}
+.more svg{width:16px;height:16px;transition:transform .25s var(--ease)}
+.more:hover svg{transform:translateX(3px)}
+
+/* ---------- FAQ ---------- */
+.faq{max-width:820px;margin-top:44px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 2px;cursor:pointer;list-style:none;font:600 var(--t-md)/1.35 var(--sans);letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary svg{width:20px;height:20px;color:var(--faint);transition:transform .25s var(--ease)}
+.faq details[open] summary svg{transform:rotate(45deg)}
+.faq .a{padding:0 2px 22px;color:var(--muted);font-size:var(--t-base);line-height:1.65;max-width:720px}
+.faq .a p+p{margin-top:10px}
+
+/* ---------- Talk ---------- */
+.talk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding:36px;border-radius:var(--r-xl);background:linear-gradient(140deg,#0F4A40,#061A16);color:#DCEBE5;box-shadow:var(--sh-lg)}
+.talk .kicker{color:#5EEAD4}
+.talk h2{color:#fff;font-size:clamp(26px,3.2vw,38px)}
+.talk p{margin-top:12px;max-width:620px;color:#B9CEC6;font-size:var(--t-base)}
+.talk .btn-ghost{background:rgba(255,255,255,.06);color:#fff;box-shadow:inset 0 0 0 1px rgba(94,234,212,.35)}
+.talk .btn-ghost:hover{box-shadow:inset 0 0 0 1px #5EEAD4}
+.talk .btn-ghost svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Footer ---------- */
+.foot{padding:44px 0 52px;border-top:1px solid var(--line)}
+.foot-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px 32px}
+.foot-brand{display:flex;align-items:center;gap:12px;font-size:var(--t-base);color:var(--muted)}
+.foot-brand img{width:34px;height:34px;border-radius:var(--r-sm)}
+.foot-brand b{display:block;color:var(--ink);font-weight:600}
+.foot nav{display:flex;flex-wrap:wrap;gap:8px 22px}
+.foot nav a{font-size:var(--t-base);font-weight:500;text-decoration:none}
+.foot nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.foot-note{margin-top:26px;font:400 13px/1.5 var(--mono);color:var(--faint)}
+
+/* Reveal (only with motion) */
+.motion .rv{opacity:.001;transform:translateY(14px);transition:opacity .6s var(--ease),transform .7s var(--ease)}
+.motion .rv.in{opacity:1;transform:none}
+
+
+/* ---------- Polish: one type scale, one spacing rhythm, crisp icons, focus rings ---------- */
+body{font-size:16px}
+h1{font-size:var(--t-h1);line-height:1;letter-spacing:-.045em}
+h2{font-size:var(--t-h2);line-height:1.05;letter-spacing:-.035em}
+.lead{font-size:var(--t-lead)}
+.sub{font-size:var(--t-md);margin-top:18px}
+.sec{padding:var(--sec) 0}
+.steps,.jr,.grid,.qs-grid,.au-grid,.adapt,.cmp-wrap{margin-top:var(--sec-head)}
+.stats{padding:24px 0 calc(var(--sec) * .6)}
+.card h3,.lp h3,.qs h3{font-size:var(--t-lg);font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.tile h3{font-size:var(--t-md);line-height:1.3}
+.card p,.tile p,.lp p,.au-facts li,.qs>p,.faq .a,.note{font-size:var(--t-base);line-height:1.6}
+.caption,.cmp-note,.st p,.stat p,.vd p,.r-meta{font-size:var(--t-sm);line-height:1.55}
+.kicker{font-size:var(--t-xs)}
+.card,.tile,.vd,.report,.code,.term,.stats-card,.cmp-wrap,.lp-art,.au-facts li{border-radius:var(--r-lg)}
+.talk,.stats-card{border-radius:var(--r-xl)}
+.card,.vd,.tile,.au-facts li{box-shadow:var(--ring),var(--sh-sm)}
+.tile:hover{box-shadow:var(--ring-2),var(--sh-md);transform:translateY(-4px)}
+.ic{stroke-width:1.75}
+.ic *,.btn svg *,.more svg *{vector-effect:non-scaling-stroke}
+.btn-primary svg,.talk .btn-ghost svg{stroke-width:2}
+.ti svg{width:20px;height:20px}
+.lp-art .ic{stroke-width:1.75}
+main:focus{outline:none}
+a:focus-visible,button:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r-sm)}
+.copy:focus-visible,.talk a:focus-visible,.cb :focus-visible,.install :focus-visible{outline-color:#5EEAD4}
+.r-tab:focus-visible,.faq summary:focus-visible{outline-offset:-2px}
+.brand:focus-visible{outline-offset:6px}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1099px){
+  .hero-grid{grid-template-columns:minmax(0,1fr);gap:40px}
+  .hero-copy{text-align:center}
+  .lead{margin-left:auto;margin-right:auto}
+  .cta{justify-content:center}
+  .stage{height:auto;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:32px;align-items:center;max-width:860px;margin:0 auto}
+  .phone-col,.stage .term{position:relative;inset:auto;width:auto}
+  .phone-col{grid-column:2;grid-row:1 / span 2}
+  .stage .term{grid-column:1;grid-row:2}
+  .chips{position:static;grid-column:1;grid-row:1;justify-items:start;align-self:end}
+  .stats-card{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .stats-intro{grid-column:1 / -1}
+  .stats-intro + .stat{border-left:0}
+  .loop-grid{grid-template-columns:minmax(0,1fr);gap:36px}
+  .loop-head{position:static}
+}
+@media (max-width:1023px){
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .verdicts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .jr,.qs-grid,.au-grid{grid-template-columns:minmax(0,1fr)}
+  .adapt{grid-template-columns:minmax(0,1fr);gap:28px}
+  .arrow{display:none}
+}
+@media (max-width:899px){
+  .steps{grid-template-columns:minmax(0,1fr)}
+  .talk{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:719px){
+  .stage{grid-template-columns:minmax(0,1fr);gap:20px;justify-items:center}
+  .phone-col{grid-column:1;grid-row:1}
+  .chips{grid-row:2;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .stage .term{grid-row:3;width:100%}
+  .stats-card{grid-template-columns:minmax(0,1fr)}
+  .stat{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center;padding:20px 22px}
+  .stat p{margin-top:0}
+  .stat-n{font-size:40px}
+}
+@media (max-width:639px){
+  .wrap{padding:0 16px}
+  .hero{padding-bottom:48px}
+  .grid,.verdicts{grid-template-columns:minmax(0,1fr)}
+  .term pre,.code pre{font-size:12px;padding:16px 14px 18px}
+  .cb pre{font-size:12.5px;padding:12px 12px}
+  .r-body{grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px}
+  .thumb{width:76px}
+  .r-head,.r-meta{padding-left:16px;padding-right:16px}
+  .r-foot{padding:14px 16px 18px}
+  .phone{transform:scale(.9);transform-origin:top center;margin-bottom:-57px}
+  .cta .btn{flex:1 1 100%}
+  .lp{grid-template-columns:64px minmax(0,1fr);gap:14px;padding-right:0}
+  .lp-art{width:64px;height:64px;border-radius:var(--r-lg)}
+  .lp-art svg{width:44px;height:44px}
+  .loop::before,.loop-fill{left:31px}
+  .talk{padding:26px 20px}
+  .stat{grid-template-columns:96px minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="top-sentinel" aria-hidden="true"></div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="head" id="head">
+  <div class="wrap head-row">
+    <a class="brand" href="#top"><img src="images/logo.svg" width="30" height="30" alt="">Diemon</a>
+    <nav class="nav" aria-label="Main">
+      <a class="opt" href="#loop">The loop</a>
+      <a class="opt" href="#how">How it works</a>
+      <a class="opt" href="#compare">Compare</a>
+      <a class="opt" href="#features">Features</a>
+      <a href="#quick-start">Quick start</a>
+      <a class="opt" href="#faq">FAQ</a>
+      <a class="gh" data-gh="" href="https://github.com/PerDiemInc/Diemon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+<span class="sr-only" id="copy-status" aria-live="polite"></span>
+
+<!-- ============ Hero ============ -->
+<section class="hero" id="top" aria-labelledby="hero-title">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow"><i aria-hidden="true"></i>For iOS apps · Open source · MIT</span>
+      <h1 id="hero-title">Diemon, your <em>AI&nbsp;QA engineer</em></h1>
+      <p class="tagline">The agent taps. <span>Your checks decide.</span></p>
+      <p class="lead"><b>The little daemon that tests your app every diem.</b> Diemon explores your iOS app, writes tests from plain English, taps through them in the simulator like a person, and keeps them current as your code changes. Checks you write, evaluated by plain code, decide PASS or FAIL, with screenshots and snapshots as proof.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#quick-start">Get started<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-ghost" data-gh="" href="https://github.com/PerDiemInc/Diemon"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Star on GitHub</a>
+      </div>
+      <div class="install"><code><span class="pr" aria-hidden="true">$ </span><span class="cp">npm i -g diemon</span></code><button class="copy" type="button" data-label="Copy the install command" hidden>Copy</button></div>
+      <p class="req">macOS + Xcode · Node 22.13+ · Claude Code CLI</p>
+    </div>
+
+    <div class="stage" id="stage">
+      <figure class="term" id="hero-term">
+        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="tt">~/my-app</span></div>
+<pre><code><span class="ln" data-k="cmd"><span class="pr">$</span> <span class="typed">diemon run --journey settings-about</span><span class="caret" aria-hidden="true"></span></span><span class="ln" data-k="lease"><span class="dim">▸ settings-about · leased "iPhone 16"</span><span class="live" aria-hidden="true"></span></span><span class="ln" data-k="c1">  <span class="tag pass">PASS</span> about-name     <span class="dim">element</span></span><span class="ln" data-k="c2">  <span class="tag pass">PASS</span> about-ios      <span class="dim">element</span></span><span class="ln" data-k="c3">  <span class="tag pass">PASS</span> general-title  <span class="dim">element</span></span><span class="ln" data-k="sum"><span class="tag pass">PASS</span> settings-about  <span class="dim">3/3 checks · 41s</span></span><span class="ln" data-k="out"><span class="cm">runs/&lt;run id&gt;/report.html · exit 0</span></span></code></pre>
+        <figcaption class="sr-only">Terminal: diemon run --journey settings-about leases an iPhone 16 simulator; checks about-name, about-ios and general-title pass; the journey passes with 3 of 3 checks in 41 seconds and exits 0.</figcaption>
+      </figure>
+
+      <ul class="chips" aria-hidden="true">
+        <li class="chip" data-c="c1"><span class="b"><span class="wait">···</span><span class="pass">PASS</span></span>about-name</li>
+        <li class="chip" data-c="c2"><span class="b"><span class="wait">···</span><span class="pass">PASS</span></span>about-ios</li>
+        <li class="chip" data-c="c3"><span class="b"><span class="wait">···</span><span class="pass">PASS</span></span>general-title <small>optional</small></li>
+      </ul>
+
+      <div class="phone-col" aria-hidden="true">
+        <div class="phone">
+          <div class="scr" id="scr" data-screen="about">
+            <div class="island"></div>
+            <div class="sbar"><span>9:41</span><span><b></b></span></div>
+
+            <div class="view v-set" data-v="settings">
+              <div class="vt">Settings</div>
+              <div class="grp">
+                <div class="row" data-t="general"><span class="ico" style="background:#8E8E93"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>General<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row"><span class="ico" style="background:#0A84FF"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="5" r="2"/><path d="M5 9h14M12 9v12M8 21l4-6 4 6"/></svg></span>Accessibility<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row"><span class="ico" style="background:#2F7CF6"><svg viewBox="0 0 24 24" class="ic"><path d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z"/></svg></span>Privacy &amp; Security<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+              <div class="grp">
+                <div class="row"><span class="ico" style="background:#5E5CE6"><svg viewBox="0 0 24 24" class="ic"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/></svg></span>Developer<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+              <div class="grp">
+                <div class="row"><span class="ico" style="background:#0A84FF"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></span>Safari<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row"><span class="ico" style="background:#30B158"><svg viewBox="0 0 24 24" class="ic"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span>Maps<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row"><span class="ico" style="background:#FF3B30"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>Calendar<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+            </div>
+
+            <div class="view v-gen" data-v="general">
+              <div class="navb" data-t="back-settings"><svg viewBox="0 0 12 12" class="ic"><path d="M8 2 4 6l4 4"/></svg>Settings</div>
+              <div><div class="vt" data-t="general-title">General<i class="hit" data-h="c3"></i></div></div>
+              <div class="grp">
+                <div class="row" data-t="about">About<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row">Software Update<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+              <div class="grp">
+                <div class="row">Storage<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row">Background App Refresh<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+              <div class="grp">
+                <div class="row">Date &amp; Time<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row">Keyboard<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+                <div class="row">Language &amp; Region<svg class="chev ic" viewBox="0 0 8 12"><path d="M2 2l4 4-4 4"/></svg></div>
+              </div>
+            </div>
+
+            <div class="view v-about cur" data-v="about">
+              <div class="navb" data-t="back-general"><svg viewBox="0 0 12 12" class="ic"><path d="M8 2 4 6l4 4"/></svg>General</div>
+              <div><div class="vt">About</div></div>
+              <div class="grp">
+                <div class="row">Name<span class="v">iPhone</span><i class="hit hit-static" data-h="c1"></i></div>
+                <div class="row">iOS Version<span class="v">18.4</span><i class="hit hit-static" data-h="c2"></i></div>
+                <div class="row">Model Name<span class="v">iPhone 16</span></div>
+              </div>
+              <div class="grp">
+                <div class="row">Songs<span class="v">0</span></div>
+                <div class="row">Videos<span class="v">0</span></div>
+                <div class="row">Photos<span class="v">0</span></div>
+                <div class="row">Applications<span class="v">1</span></div>
+                <div class="row">Capacity<span class="v">64 GB</span></div>
+              </div>
+            </div>
+
+            <div class="scan"><div class="scan-line"></div><span class="scan-tag">snapshot</span></div>
+            <div class="finger" id="finger"><i></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Born in production ============ -->
+<section class="stats" aria-labelledby="stats-title">
+  <div class="wrap">
+    <div class="stats-card rv">
+      <div class="stats-intro">
+        <p class="kicker">Born in production</p>
+        <h2 id="stats-title">Not a demo that grew up. A production tool, opened up.</h2>
+        <p>Diemon is extracted from an internal QA agent that runs hundreds of journeys against a real production iOS app, end to end.</p>
+      </div>
+      <div class="stat"><span class="stat-n" data-to="500" data-suffix="+" aria-hidden="true">500<em>+</em></span><span class="sr-only">500+</span><p>catalogued test cases covered</p></div>
+      <div class="stat"><span class="stat-n" aria-hidden="true">0</span><span class="sr-only">0</span><p>mocks: the real app, end to end</p></div>
+      <div class="stat"><span class="stat-n" data-to="100" data-suffix="%" aria-hidden="true">100<em>%</em></span><span class="sr-only">100%</span><p>of verdicts backed by evidence you can open</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ The QA engineer loop ============ -->
+<section class="sec" id="loop" aria-labelledby="loop-title">
+  <div class="wrap loop-grid">
+    <div class="loop-head">
+      <p class="kicker rv">Diemon as your QA engineer</p>
+      <h2 id="loop-title" class="rv">It does the job, not just the tapping.</h2>
+      <p class="sub rv">A QA engineer learns the app, writes the test plan, runs it, files bugs and keeps the tests current when the app changes. Diemon has a command for each part, and drafts nothing it can't show you first.</p>
+      <div class="loop-cycle rv" aria-hidden="true">
+        <span>explore</span><svg viewBox="0 0 24 24" class="ic"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>author</span><svg viewBox="0 0 24 24" class="ic"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>run</span><svg viewBox="0 0 24 24" class="ic"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>bugs</span><svg viewBox="0 0 24 24" class="ic"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>sync</span><svg viewBox="0 0 24 24" class="ic"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>
+      </div>
+    </div>
+
+    <ol class="loop" id="loop-list">
+      <li class="lp">
+        <div class="lp-art" aria-hidden="true"><svg viewBox="0 0 60 60" class="ic">
+          <rect class="a1" x="14" y="6" width="26" height="46" rx="6"/>
+          <path class="a2" d="M21 18h12M21 25h8M21 32h11" stroke-dasharray="2 3"/>
+          <g class="a3"><circle cx="40" cy="38" r="8" style="fill:var(--surface)"/><path d="M46 44l7 7"/></g>
+        </svg></div>
+        <div><span class="lp-n">01 · EXPLORE</span><h3>Learns your app</h3><p>A live session explores the app with the same toolkit and safety rules as a run, but no checks. It writes <code>.diemon/app-map.md</code> and draft journeys for the main flows it found.</p><code class="lp-cmd"><span class="pr">$</span> diemon explore --minutes 10</code></div>
+      </li>
+      <li class="lp">
+        <div class="lp-art" aria-hidden="true"><svg viewBox="0 0 60 60" class="ic">
+          <path class="a1" d="M6 10h24a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H16l-6 5v-5H6a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z"/>
+          <g class="a2"><rect x="28" y="24" width="28" height="32" rx="4" style="fill:var(--surface)"/><path d="M34 33h12M34 40h16M34 47h9"/></g>
+          <path class="a3" d="M10 19h16" />
+        </svg></div>
+        <div><span class="lp-n">02 · AUTHOR</span><h3>Writes tests from plain English</h3><p>Describe what to test in a sentence. Diemon drafts <code>journeys/&lt;id&gt;.yaml</code> with <code>status: draft</code>, steps and checks, ready for your review.</p><code class="lp-cmd"><span class="pr">$</span> diemon author "Sign-in rejects a wrong password"</code></div>
+      </li>
+      <li class="lp">
+        <div class="lp-art" aria-hidden="true"><svg viewBox="0 0 60 60" class="ic">
+          <rect class="a1" x="16" y="5" width="28" height="50" rx="6"/>
+          <g class="a2"><circle cx="30" cy="28" r="10" opacity=".45"/><circle cx="30" cy="28" r="5"/></g>
+          <path class="a3" d="M23 44l4 4 9-9" stroke-width="2.6"/>
+        </svg></div>
+        <div><span class="lp-n">03 · RUN</span><h3>Taps through it like a person</h3><p>An agent drives the simulator. Your checks, evaluated by code, decide the verdict: PASS, FAIL, BLOCKED or INCONCLUSIVE, each with its own exit code.</p><code class="lp-cmd"><span class="pr">$</span> diemon run --tag smoke</code></div>
+      </li>
+      <li class="lp">
+        <div class="lp-art" aria-hidden="true"><svg viewBox="0 0 60 60" class="ic">
+          <path class="a1" d="M14 6h22l10 10v36a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/>
+          <g class="a2"><path d="M24 30v-2a5 5 0 0 1 10 0v2M22 32h14v5a7 7 0 0 1-14 0zM18 35h4M36 35h4M19 43l3-2M39 43l-3-2"/></g>
+          <circle class="a3" cx="46" cy="10" r="5" style="fill:var(--fail)" stroke="none"/>
+        </svg></div>
+        <div><span class="lp-n">04 · REPORT</span><h3>Files the bugs</h3><p>A failed check leaves a bug draft next to the screenshot and UI snapshot that prove it, plus an audit log of every tool call. Ready to paste into your tracker.</p><code class="lp-cmd">runs/&lt;id&gt;/bugs/</code></div>
+      </li>
+      <li class="lp">
+        <div class="lp-art" aria-hidden="true"><svg viewBox="0 0 60 60" class="ic">
+          <g class="a1"><circle cx="14" cy="12" r="4"/><circle cx="14" cy="48" r="4"/><circle cx="34" cy="22" r="4"/><path d="M14 16v28M34 26c0 10-20 6-20 18"/></g>
+          <g class="a2"><g class="spin" style="transform-box:fill-box;transform-origin:center"><path d="M54 36a10 10 0 1 1-3-7.1"/><path d="M52 24v5h-5"/></g></g>
+          <path class="a3" d="M40 40l4 4 7-7" stroke-width="2.4"/>
+        </svg></div>
+        <div><span class="lp-n">05 · SYNC</span><h3>Keeps the tests current</h3><p>On every change, Diemon reads your app's git log and diff since the last sync, flags the journeys it affects, drafts new ones and proposes edits as <code>&lt;id&gt;.proposed.yaml</code>. It never overwrites a journey.</p><code class="lp-cmd"><span class="pr">$</span> diemon sync --run</code></div>
+      </li>
+      <li class="loop-fill" aria-hidden="true" id="loop-fill"></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ Write tests in English ============ -->
+<section class="sec alt" id="author" aria-labelledby="author-title">
+  <div class="wrap">
+    <p class="kicker rv">Write tests in English</p>
+    <h2 id="author-title" class="rv">Say what to test. Get a journey to review.</h2>
+    <p class="sub rv"><code>diemon author</code> turns one sentence into a journey file you can read, edit and commit. You stay the reviewer.</p>
+
+    <div class="au-grid">
+      <div class="au-side">
+        <figure class="term" style="margin:0">
+          <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="tt">~/my-app</span></div>
+<pre><code><span class="ln"><span class="pr">$</span> <span class="typed">diemon author \</span></span><span class="ln">    <span class="y-s">"About shows the device name and iOS version"</span> \</span><span class="ln">    --id about-page</span></code></pre>
+          <figcaption class="sr-only">Terminal: diemon author "About shows the device name and iOS version" --id about-page</figcaption>
+        </figure>
+        <ul class="au-facts">
+          <li><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span><b>One model call, no tools.</b> A single <code style="font-size:.86em">claude -p</code> call drafts the file. It never touches a device.</span></li>
+          <li><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg><span><b>Validated against the journey schema,</b> and retried once if the draft doesn't fit.</span></li>
+          <li><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg><span><b>Saved as <code style="font-size:.86em">status: draft</code>.</b> Drafts only run when you name them with <code style="font-size:.86em">--journey</code>; set <code style="font-size:.86em">active</code> when you're happy.</span></li>
+        </ul>
+      </div>
+
+      <div class="code yaml-card">
+        <div class="term-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="tt">journeys/about-page.yaml</span><span class="badge draft">draft</span></div>
+<pre><code><span class="yl y-c" style="--i:0"># yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json</span><span class="yl" style="--i:1"><span class="y-k">id</span>: about-page</span><span class="yl" style="--i:2"><span class="y-k">title</span>: About shows the device name and iOS version</span><span class="yl" style="--i:3"><span class="y-draft"><span class="y-k">status</span>: <span class="y-v">draft</span></span></span><span class="yl" style="--i:4"><span class="y-k">start</span>: <span class="y-v">fresh</span></span><span class="yl" style="--i:5"><span class="y-k">intent</span>: |-</span><span class="yl" style="--i:6">  1. Tap <span class="y-s">"General"</span>. Take a snapshot.</span><span class="yl" style="--i:7">  2. Tap <span class="y-s">"About"</span>. Take a snapshot; check about-name and about-ios. STOP.</span><span class="yl" style="--i:8"><span class="y-k">checks</span>:</span><span class="yl" style="--i:9">  - <span class="y-k">id</span>: about-name</span><span class="yl" style="--i:10">    <span class="y-k">required</span>: <span class="y-v">true</span></span><span class="yl" style="--i:11">    <span class="y-k">description</span>: <span class="y-s">'On the About page: the "Name" row is there.'</span></span><span class="yl" style="--i:12">    <span class="y-k">expect</span>: { <span class="y-k">element</span>: { <span class="y-k">label</span>: <span class="y-s">"Name"</span> }, <span class="y-k">state</span>: <span class="y-v">present</span> }</span><span class="yl" style="--i:13">  - <span class="y-k">id</span>: about-ios</span><span class="yl" style="--i:14">    <span class="y-k">required</span>: <span class="y-v">true</span></span><span class="yl" style="--i:15">    <span class="y-k">description</span>: <span class="y-s">'Same snapshot: the "iOS Version" row is there.'</span></span><span class="yl" style="--i:16">    <span class="y-k">expect</span>: { <span class="y-k">element</span>: { <span class="y-k">labelPattern</span>: <span class="y-s">"^iOS Version"</span> }, <span class="y-k">state</span>: <span class="y-v">present</span> }</span></code></pre>
+      </div>
+    </div>
+    <p class="note rv">The schema comment on line one gives you autocomplete and validation in any editor that speaks the YAML language server.</p>
+  </div>
+</section>
+
+<!-- ============ Watch it adapt ============ -->
+<section class="sec" id="adapt" aria-labelledby="adapt-title">
+  <div class="wrap">
+    <p class="kicker rv">Watch it adapt</p>
+    <h2 id="adapt-title" class="rv">A button gets renamed. The test keeps up.</h2>
+    <p class="sub rv">Scripted tests break when a label changes, and someone loses an afternoon. <code>diemon sync</code> reads the change and proposes the fix next to your journey, for you to review.</p>
+
+    <ol class="adapt" id="adapt-demo">
+      <li class="st">
+        <div class="st-h"><span class="num">1</span>A developer renames a button</div>
+        <div class="code">
+          <div class="term-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="tt">CheckoutView.swift</span></div>
+<pre><code><span class="dim">  VStack {</span>
+<span class="dim">    OrderSummary(order)</span>
+<span class="d-del"><span class="d-sign">-</span>  Button("Checkout") { pay() }</span><span class="d-add"><span class="d-sign">+</span>  Button("Continue to payment") { pay() }</span><span class="dim">  }</span></code></pre>
+        </div>
+        <p>An everyday commit. Every scripted test that taps "Checkout" is now broken.</p>
+        <svg class="arrow ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </li>
+      <li class="st">
+        <div class="st-h"><span class="num">2</span><code style="font:600 14.5px/1 var(--mono)">diemon sync</code>&nbsp;proposes an edit</div>
+        <div class="code">
+          <div class="term-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="tt">journeys/checkout.proposed.yaml</span></div>
+<pre><code><span class="pr">$</span> diemon sync
+<span class="files">journeys/checkout.yaml            unchanged</span><span class="files">journeys/checkout.proposed.yaml   <span class="new">new</span></span><span class="files">.diemon/sync/&lt;timestamp&gt;.md       <span class="new">new</span></span>
+<span class="d-del"><span class="d-sign">-</span>3. Tap "Checkout". Check pay-sheet.</span><span class="d-add"><span class="d-sign">+</span>3. Tap "Continue to payment".</span><span class="d-add"><span class="d-sign">+</span>   Check pay-sheet.</span></code></pre>
+        </div>
+        <p>It flags <code>checkout</code> as affected and writes the proposed edit next to the original. Your journey is never overwritten.</p>
+        <svg class="arrow ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </li>
+      <li class="st">
+        <div class="st-h"><span class="num">3</span>You keep it. It passes.</div>
+        <div class="term">
+          <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span class="tt">~/my-app</span></div>
+<pre><code><span class="ln"><span class="pr">$</span> diemon run --journey checkout</span><span class="ln"><span class="dim">▸ checkout · leased "iPhone 16"</span></span><span class="ln">  <span class="tag pass">PASS</span> pay-sheet  <span class="dim">element</span></span><span class="ln"><span class="tag pass">PASS</span> checkout  <span class="dim">exit 0</span></span></code></pre>
+        </div>
+        <p>Review the proposal, adopt it, re-run. Or let <code>diemon sync --run</code> run the affected active journeys for you.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ How it works ============ -->
+<section class="sec alt" id="how" aria-labelledby="how-title">
+  <div class="wrap">
+    <p class="kicker rv">How it works</p>
+    <h2 id="how-title" class="rv">An agent to get through the app. Code to judge it.</h2>
+    <p class="sub rv">AI agents are good at using an app like a person. Asked whether it worked, they tend to say yes. Diemon keeps the two jobs apart.</p>
+
+    <ol class="steps">
+      <li class="card rv">
+        <span class="num">1</span>
+        <h3>Write a journey</h3>
+        <p>One YAML file: the steps in plain language, and the checks that must be true. Name a check in a step and the agent calls it right there.</p>
+<div class="mini" aria-hidden="true"><span class="y-k">intent</span>: |-
+  2. Tap <span class="y-s">"About"</span>. Take a snapshot;
+     check about-ios.
+<span class="y-k">checks</span>:
+  - <span class="y-k">id</span>: about-ios
+    <span class="y-k">expect</span>: { <span class="y-k">element</span>: … }</div>
+      </li>
+      <li class="card rv">
+        <span class="num">2</span>
+        <h3>The agent taps</h3>
+        <p>Diemon leases a simulator through SimLock, installs your <code>.app</code> and starts a headless Claude Code agent (<code>claude -p</code>). Its only tools are the Diemon toolkit. No shell.</p>
+        <ul class="tools" aria-label="The agent's tools">
+          <li>snapshot</li><li>screenshot</li><li>press</li><li>type</li><li>scroll</li><li>swipe</li><li>back</li><li>wait</li><li>relaunch_app</li><li>open_deep_link</li><li>check</li><li>note_finding</li><li>note_ux</li><li>finish</li><li class="x"><span class="sr-only">Not available: </span>shell</li>
+        </ul>
+      </li>
+      <li class="card rv">
+        <span class="num">3</span>
+        <h3>Code decides</h3>
+        <p>Each check is evaluated by code, never by the agent's summary. The verdict comes from the required checks, with evidence for every one.</p>
+        <ul class="kinds">
+          <li><b>element</b>matches the UI snapshot</li>
+          <li><b>log</b>regex over a log file you configure</li>
+          <li><b>command</b>your script exits 0, run by Diemon</li>
+          <li><b>judged</b>a separate model looks at the screenshot; marked "judged"</li>
+        </ul>
+      </li>
+    </ol>
+
+    <p class="vlabel rv">Four verdicts, four exit codes</p>
+    <div class="verdicts">
+      <div class="vd rv"><div class="vd-top"><span class="badge pass">PASS</span><span class="exit">exit 0</span></div><p>Every required check passed.</p></div>
+      <div class="vd rv"><div class="vd-top"><span class="badge fail">FAIL</span><span class="exit">exit 1</span></div><p>A required check failed.</p></div>
+      <div class="vd rv"><div class="vd-top"><span class="badge blk">BLOCKED</span><span class="exit">exit 3</span></div><p>Setup failed: no simulator, the app didn't launch, or a hook failed.</p></div>
+      <div class="vd rv"><div class="vd-top"><span class="badge inc">INCONCLUSIVE</span><span class="exit">exit 5</span></div><p>A required check was never reached, or the agent stopped early.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Journeys and reports ============ -->
+<section class="sec" id="journeys" aria-labelledby="journeys-title">
+  <div class="wrap">
+    <p class="kicker rv">Journeys and reports</p>
+    <h2 id="journeys-title" class="rv">Write what must be true. Get proof that it was.</h2>
+    <p class="sub rv">Checks match on what is on screen (<code>element</code>), what your backend logged (<code>log</code>), or what a script of yours says (<code>command</code>). For the rare thing code can't see, a <code>judged</code> check asks a separate model, and the report says so.</p>
+
+    <div class="jr">
+      <div class="code rv">
+        <div class="term-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span class="tt">journeys/settings-about.yaml</span></div>
+<pre><code><span class="y-k">id</span>: settings-about
+<span class="y-k">title</span>: Settings shows the device's About page
+<span class="y-k">status</span>: <span class="y-v">active</span>
+<span class="y-k">start</span>: <span class="y-v">fresh</span>
+<span class="y-k">tags</span>: [smoke]
+<span class="y-k">intent</span>: |-
+  1. Tap <span class="y-s">"General"</span>. Take a snapshot.
+  2. Tap <span class="y-s">"About"</span>. Take a snapshot; check about-name and about-ios.
+  3. Go back. Check general-title. STOP.
+<span class="y-k">checks</span>:
+  - <span class="y-k">id</span>: about-name
+    <span class="y-k">required</span>: <span class="y-v">true</span>
+    <span class="y-k">description</span>: <span class="y-s">'On the About page: the "Name" row is there.'</span>
+    <span class="y-k">expect</span>: { <span class="y-k">element</span>: { <span class="y-k">label</span>: <span class="y-s">"Name"</span> }, <span class="y-k">state</span>: <span class="y-v">present</span> }
+<span class="y-hl">  - <span class="y-k">id</span>: about-ios
+    <span class="y-k">required</span>: <span class="y-v">true</span>
+    <span class="y-k">description</span>: <span class="y-s">'Same snapshot: the "iOS Version" row is there.'</span>
+    <span class="y-k">expect</span>: { <span class="y-k">element</span>: { <span class="y-k">labelPattern</span>: <span class="y-s">"^iOS Version"</span> }, <span class="y-k">state</span>: <span class="y-v">present</span> }</span>
+  - <span class="y-k">id</span>: general-title
+    <span class="y-k">required</span>: <span class="y-v">false</span>
+    <span class="y-k">description</span>: <span class="y-s">'After going back: the General title shows.'</span>
+    <span class="y-k">expect</span>: { <span class="y-k">element</span>: { <span class="y-k">text</span>: <span class="y-s">"General"</span>, <span class="y-k">role</span>: StaticText }, <span class="y-k">state</span>: <span class="y-v">present</span> }
+
+<span class="y-c"># other kinds of checks</span>
+<span class="y-c">#  log:     { source: api, pattern: "POST /v1/orders 201", minCount: 1 }</span>
+<span class="y-c">#  command: { run: "./scripts/assert-order-exists.sh", timeoutSeconds: 30 }</span>
+<span class="y-c">#  judged:  { question: "Is the price formatted as currency?" }</span></code></pre>
+      </div>
+
+      <div class="rv">
+        <article class="report" id="report" data-state="pass" aria-label="Example report for the settings-about journey">
+          <div class="r-tabs" role="tablist" aria-label="Example run" hidden>
+            <button class="r-tab" role="tab" type="button" id="tab-pass" aria-selected="true" aria-controls="report-panel" data-state="pass">A passing run</button>
+            <button class="r-tab" role="tab" type="button" id="tab-fail" aria-selected="false" aria-controls="report-panel" data-state="fail" tabindex="-1">A failing run</button>
+          </div>
+          <div id="report-panel" role="tabpanel" aria-labelledby="tab-pass">
+            <div class="r-head">
+              <h3>settings-about</h3>
+              <span class="badge pass is-pass">PASS</span>
+              <span class="badge fail is-fail">FAIL</span>
+            </div>
+            <p class="r-meta"><span class="is-pass">3 of 3 checks passed · 41s · iPhone 16 simulator</span><span class="is-fail">1 required check failed · 38s · iPhone 16 simulator</span></p>
+            <div class="r-body">
+              <svg class="thumb" viewBox="0 0 104 210" role="img" aria-label="Screenshot thumbnail of the About page at the moment of the check">
+                <rect x="1" y="1" width="102" height="208" rx="16" fill="#F2F3F5" stroke="#C9CCD3"/>
+                <rect x="38" y="6" width="28" height="7" rx="3.5" fill="#111"/>
+                <rect x="10" y="22" width="22" height="4" rx="2" fill="#0A7A66"/>
+                <rect x="10" y="32" width="38" height="8" rx="2" fill="#111"/>
+                <rect x="8" y="48" width="88" height="54" rx="6" fill="#fff"/>
+                <rect x="14" y="56" width="20" height="4" rx="2" fill="#333"/><rect x="66" y="56" width="24" height="4" rx="2" fill="#A0A3AB"/>
+                <line x1="14" y1="66" x2="96" y2="66" stroke="#E4E5E9"/>
+                <g class="is-pass">
+                  <rect x="14" y="73" width="28" height="4" rx="2" fill="#333"/><rect x="78" y="73" width="12" height="4" rx="2" fill="#A0A3AB"/>
+                  <rect x="10" y="68" width="84" height="14" rx="4" fill="none" stroke="#16A34A" stroke-width="1.6"/>
+                </g>
+                <g class="is-fail">
+                  <rect x="14" y="73" width="22" height="4" rx="2" fill="#333"/><rect x="78" y="73" width="12" height="4" rx="2" fill="#A0A3AB"/>
+                  <rect x="10" y="68" width="84" height="14" rx="4" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="3 2"/>
+                </g>
+                <line x1="14" y1="84" x2="96" y2="84" stroke="#E4E5E9"/>
+                <rect x="14" y="91" width="32" height="4" rx="2" fill="#333"/><rect x="72" y="91" width="18" height="4" rx="2" fill="#A0A3AB"/>
+                <rect x="8" y="110" width="88" height="70" rx="6" fill="#fff"/>
+                <rect x="14" y="118" width="18" height="4" rx="2" fill="#333"/><rect x="84" y="118" width="6" height="4" rx="2" fill="#A0A3AB"/>
+                <line x1="14" y1="128" x2="96" y2="128" stroke="#E4E5E9"/>
+                <rect x="14" y="135" width="20" height="4" rx="2" fill="#333"/><rect x="84" y="135" width="6" height="4" rx="2" fill="#A0A3AB"/>
+                <line x1="14" y1="145" x2="96" y2="145" stroke="#E4E5E9"/>
+                <rect x="14" y="152" width="18" height="4" rx="2" fill="#333"/><rect x="84" y="152" width="6" height="4" rx="2" fill="#A0A3AB"/>
+                <line x1="14" y1="162" x2="96" y2="162" stroke="#E4E5E9"/>
+                <rect x="14" y="168" width="24" height="4" rx="2" fill="#333"/><rect x="74" y="168" width="16" height="4" rx="2" fill="#A0A3AB"/>
+                <rect x="36" y="198" width="32" height="3" rx="1.5" fill="#111"/>
+              </svg>
+              <ul class="ck">
+                <li><span class="badge pass">PASS</span><b>about-name</b><small>element · label "Name" present</small></li>
+                <li class="is-pass"><span class="badge pass">PASS</span><b>about-ios</b><small>element · labelPattern ^iOS Version present</small></li>
+                <li class="is-fail"><span class="badge fail">FAIL</span><b>about-ios</b><small>element · no element matched labelPattern ^iOS Version in the snapshot. Closest: "Version"</small></li>
+                <li><span class="badge pass">PASS</span><b>general-title<span class="opt">optional</span></b><small>element · text "General" present</small></li>
+              </ul>
+            </div>
+            <div class="r-foot" aria-label="Evidence in the run folder">
+              <span><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 7"/></svg>screenshots/</span>
+              <span><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>snapshots/</span>
+              <span><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>audit.jsonl</span>
+              <span><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M14 3v5h5M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/></svg>report.html</span>
+              <span class="bug is-fail"><svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M8 7V5a4 4 0 0 1 8 0v2M6 9h12v5a6 6 0 0 1-12 0zM3 13h3M18 13h3M4 19l3-2M20 19l-3-2"/></svg>bugs/ draft</span>
+            </div>
+          </div>
+        </article>
+        <p class="caption">The verdict comes from the checks, not from the agent's summary. In the failing run, the snapshot behind <code>about-ios</code> is right there, and a bug draft is waiting in <code>bugs/</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Comparison ============ -->
+<section class="sec alt" id="compare" aria-labelledby="compare-title">
+  <div class="wrap">
+    <p class="kicker rv">Why not scripted UI tests?</p>
+    <h2 id="compare-title" class="rv">Keep what scripts get right. Drop the selectors.</h2>
+    <p class="sub rv">Scripted UI tests are precise, and brittle. Letting a model click around and say "looks fine" is flexible, and unfalsifiable. Diemon takes the flexible driver and the deterministic verdict.</p>
+
+    <div class="cmp-wrap rv" role="region" aria-labelledby="compare-title" tabindex="0">
+      <table class="cmp">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Aspect</span></th>
+            <th scope="col">Scripted UI tests<small>XCUITest, Detox, Maestro</small></th>
+            <th scope="col">"Looks fine" LLM agents<small>a model drives and judges</small></th>
+            <th scope="col" class="q"><img src="images/logo.svg" width="20" height="20" alt="">Diemon</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">What you write</th>
+            <td>Selectors and every single step</td>
+            <td>A prompt</td>
+            <td class="q">The intent in plain language, plus checks that must be true</td>
+          </tr>
+          <tr>
+            <th scope="row">When the layout moves</th>
+            <td class="no">Breaks until someone fixes the selectors</td>
+            <td class="yes">Usually finds its way</td>
+            <td class="q yes">The agent finds its way; <code>diemon sync</code> proposes journey edits when your code changes</td>
+          </tr>
+          <tr>
+            <th scope="row">Who decides PASS</th>
+            <td class="yes">Assertions in code</td>
+            <td class="no">The model's opinion</td>
+            <td class="q yes">Code evaluates your checks. The rare <code>judged</code> check is marked as such</td>
+          </tr>
+          <tr>
+            <th scope="row">When it fails</th>
+            <td>A stack trace and whatever you logged</td>
+            <td>The model's account of what happened</td>
+            <td class="q">The snapshot behind the check, screenshots, an audit log and a bug draft</td>
+          </tr>
+          <tr>
+            <th scope="row">Getting started</th>
+            <td>Write and maintain test code</td>
+            <td>Write prompts</td>
+            <td class="q"><code>diemon explore</code> and <code>diemon author</code> draft journeys for you to review</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cmp-note">Diemon doesn't replace your unit tests or fast, precise UI tests. It covers the end-to-end journeys that are slow to script and quick to break.</p>
+  </div>
+</section>
+
+<!-- ============ Features ============ -->
+<section class="sec" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <p class="kicker rv">Features</p>
+    <h2 id="features-title" class="rv">Built to be trusted in CI.</h2>
+    <p class="sub rv">A QA engineer you can put in front of a pull request: deterministic verdicts, limits on what the agent can touch, and a record of everything it did.</p>
+
+    <div class="grid">
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
+        <h3>Checks, not opinions</h3>
+        <p>PASS and FAIL come from checks evaluated by code. The rare <code>judged</code> check is labelled as such in every report.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-8 7"/></svg></span>
+        <h3>Evidence for every run</h3>
+        <p>Screenshots, the UI snapshot behind each check, an audit log of every tool call, and bug drafts for failures.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg></span>
+        <h3>Safe by default</h3>
+        <p>No shell for the agent. A deny-list of buttons it may never press. Secrets redacted everywhere. Deep links to your app's scheme only.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></span>
+        <h3>Any iOS app</h3>
+        <p>Point it at a simulator <code>.app</code> (or a build command) and a bundle id. No SDK to add, no source access needed.</p>
+      </article>
+      <article class="tile new-t rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></span>
+        <h3>Explores your app</h3>
+        <p><code>diemon explore</code> maps the app into <code>.diemon/app-map.md</code> and drafts journeys for its main flows.</p>
+      </article>
+      <article class="tile new-t rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8"/></svg></span>
+        <h3>Tests in plain English</h3>
+        <p><code>diemon author</code> turns a sentence into a schema-valid draft journey. It never touches a device.</p>
+      </article>
+      <article class="tile new-t rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg></span>
+        <h3>Keeps up with your code</h3>
+        <p><code>diemon sync</code> reads your git changes, flags affected journeys and proposes edits without overwriting anything.</p>
+      </article>
+      <article class="tile new-t rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/><path d="M11 18h2"/></svg></span>
+        <h3>Editor autocomplete</h3>
+        <p>JSON Schemas for <code>diemon.config.yaml</code> and journeys: completion and validation as you type.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M4 17l6-6-6-6M12 19h8"/></svg></span>
+        <h3>Hooks for your backend</h3>
+        <p>Start services before a run, reset data before each journey, assert on your database with a script. Diemon runs them, never the agent.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 20V9"/></svg></span>
+        <h3>Local dashboard</h3>
+        <p><code>diemon ui</code> shows runs, journeys, bugs and screenshots on your own machine.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 8.5v7M8.3 7.2l7.4 3.6"/></svg></span>
+        <h3>CI ready</h3>
+        <p>Exit codes per verdict, a JSON report, and a run folder to upload as an artifact. Runs on a macOS runner with an API key.</p>
+      </article>
+      <article class="tile rv">
+        <span class="ti" aria-hidden="true"><svg viewBox="0 0 24 24" class="ic"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M14 5l-4 14"/></svg></span>
+        <h3>Open source, MIT</h3>
+        <p>Read every line of what drives your app. Fork it, extend it, run it anywhere. No hosted service in the loop.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Quick start ============ -->
+<section class="sec alt" id="quick-start" aria-labelledby="qs-title">
+  <div class="wrap">
+    <p class="kicker rv">Quick start</p>
+    <h2 id="qs-title" class="rv">A real PASS in five minutes.</h2>
+    <p class="sub rv">The built-in example runs against the iOS Settings app, which every simulator has. Then point Diemon at your own app.</p>
+
+    <div class="qs-grid">
+      <div class="qs rv">
+        <h3>Try it, no app needed</h3>
+        <p>Needs macOS with Xcode and a simulator runtime, Node.js 22.13+, and the Claude Code CLI logged in (subscription or <code>ANTHROPIC_API_KEY</code>).</p>
+        <ol>
+          <li><p>Install (or use <code>npx diemon</code>)</p><div class="cb"><pre><code>npm i -g diemon</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Set up the Settings example</p><div class="cb"><pre><code>mkdir diemon-try &amp;&amp; cd diemon-try
+diemon init --example settings</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Check your machine</p><div class="cb"><pre><code>diemon doctor</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Run it, then open the report</p><div class="cb"><pre><code>diemon run
+diemon report --open</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+        </ol>
+      </div>
+      <div class="qs rv">
+        <h3>Use it on your app</h3>
+        <p>Build for the simulator, point the config at it, let Diemon draft the first journeys.</p>
+        <ol>
+          <li><p>Build a simulator <code>.app</code></p><div class="cb"><pre><code>xcodebuild -scheme MyApp -sdk iphonesimulator \
+  -configuration Debug -derivedDataPath build</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Set <code>bundleId</code> and <code>appPath</code> in <code>diemon.config.yaml</code></p><div class="cb"><pre><code>app:
+  bundleId: com.example.myapp
+  appPath: ./build/Build/Products/Debug-iphonesimulator/MyApp.app</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Explore the app, or describe a first test</p><div class="cb"><pre><code>diemon explore --minutes 10
+diemon author "New users can finish onboarding" --id onboarding</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+          <li><p>Review the draft, then run it</p><div class="cb"><pre><code>diemon run --journey onboarding
+diemon report --open</code></pre><button class="copy" type="button" hidden>Copy</button></div></li>
+        </ol>
+        <a class="more" data-gh="/blob/main/docs/getting-started.md" href="https://github.com/PerDiemInc/Diemon/blob/master/docs/getting-started.md">Read the getting started guide<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="sec" id="faq" aria-labelledby="faq-title">
+  <div class="wrap">
+    <p class="kicker rv">FAQ</p>
+    <h2 id="faq-title" class="rv">Questions</h2>
+    <div class="faq">
+      <details>
+        <summary>What does a run cost?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>Each journey is one agent session, capped by <code>agent.maxTurns</code> and <code>agent.timeoutMinutes</code>, plus one extra model call for each <code>judged</code> check. With a Claude subscription it counts toward your plan's usage; with an API key you pay for the tokens used.</p><p>Short, specific steps use fewer turns. A common setup is a <code>smoke</code> tag on every pull request and everything else nightly.</p></div>
+      </details>
+      <details>
+        <summary>Will Diemon change my tests on its own?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>No. <code>diemon explore</code> and <code>diemon author</code> write new journeys as <code>status: draft</code>, and <code>diemon sync</code> writes proposed edits as <code>journeys/&lt;id&gt;.proposed.yaml</code> next to the original. Nothing is overwritten, and drafts only run when you name them with <code>--journey</code>. Like a good QA engineer, it proposes; you decide.</p></div>
+      </details>
+      <details>
+        <summary>Which model does it use?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>Whatever you set in <code>agent.model</code>. It's passed straight to <code>claude -p --model</code>, so any model your Claude Code CLI accepts works. The example uses <code>sonnet</code>.</p></div>
+      </details>
+      <details>
+        <summary>What about flaky tests?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>The verdict is computed by code, so the same screen always gets the same result. Flakiness usually comes from app state or a vague step. Reset data in a <code>beforeJourney</code> hook, start from <code>fresh</code>, quote exact labels in the steps, and mark a journey <code>quarantined</code> while you fix it.</p><p>A journey the agent couldn't finish is INCONCLUSIVE, not FAIL, so "the agent got lost" never looks like "the app is broken".</p></div>
+      </details>
+      <details>
+        <summary>Does it replace XCUITest?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>No. Keep fast, precise unit and UI tests for what they're good at. Diemon covers the end-to-end journeys that are slow to script and quick to break: onboarding, sign-in, checkout against a test backend.</p></div>
+      </details>
+      <details>
+        <summary>Does it work on Android?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>Not yet. Android emulators are first on the roadmap, followed by real devices and replaying a passing run without a model.</p></div>
+      </details>
+      <details>
+        <summary>Do I need to change my app?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>No. Diemon needs a simulator build and its bundle id. The agent reads the accessibility tree, so good accessibility labels (and identifiers, if you have them) make journeys easier to write.</p></div>
+      </details>
+      <details>
+        <summary>Can the agent see my secrets or press "Buy"?<svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></summary>
+        <div class="a"><p>The agent has no shell and never reads the files listed in <code>safety.secrets</code>; their values are redacted from every log and report. Labels starting with an entry in <code>safety.neverPress</code> (the example config lists "Pay", "Place order", "Buy", "Delete account" and "Subscribe") are refused no matter what the agent asks. Matching is by prefix and ignores case, so with "Pay" on the list, "Pay now" is refused too. Still, point it at test accounts and test backends, not production.</p></div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Talk (placeholder) ============ -->
+<!-- Maintainers: this section is a placeholder. Replace [Conference name], the date/place line and
+     href="#slides" with the real talk details and slides URL (and add a recording link if there is one). -->
+<section class="sec" id="talk" aria-labelledby="talk-title" style="padding-top:0">
+  <div class="wrap">
+    <div class="talk rv">
+      <div>
+        <p class="kicker">Talk</p>
+        <h2 id="talk-title">As presented at [Conference name]</h2>
+        <p>The agent taps, your checks decide: how an AI QA engineer drives an iOS app end to end while plain code decides what passed. [Date · City]</p>
+      </div>
+      <a class="btn btn-ghost" href="#slides" id="slides">Slides (link coming soon)<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-row">
+      <div class="foot-brand"><img src="images/logo.svg" width="34" height="34" alt=""><p><b>Diemon</b>Your open-source AI QA engineer for iOS apps. MIT licensed.</p></div>
+      <nav aria-label="Footer">
+        <a data-gh="" href="https://github.com/PerDiemInc/Diemon">GitHub</a>
+        <a href="https://www.npmjs.com/package/diemon">npm</a>
+        <a data-gh="/blob/main/docs/getting-started.md" href="https://github.com/PerDiemInc/Diemon/blob/master/docs/getting-started.md">Getting started</a>
+        <a data-gh="/blob/main/docs/writing-journeys.md" href="https://github.com/PerDiemInc/Diemon/blob/master/docs/writing-journeys.md">Writing journeys</a>
+        <a data-gh="/blob/main/SECURITY.md" href="https://github.com/PerDiemInc/Diemon/blob/master/SECURITY.md">Security</a>
+        <a data-gh="/blob/main/CONTRIBUTING.md" href="https://github.com/PerDiemInc/Diemon/blob/master/CONTRIBUTING.md">Contributing</a>
+      </nav>
+    </div>
+    <p class="foot-note">$ diemon run · the agent taps, your checks decide.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $$ = function (s, c) { return [].slice.call((c || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+
+  /* Header shrinks once the page scrolls */
+  var head = document.getElementById('head');
+  var sentinel = document.getElementById('top-sentinel');
+  if ('IntersectionObserver' in window && head && sentinel) {
+    new IntersectionObserver(function (es) { head.classList.toggle('small', !es[0].isIntersecting); }).observe(sentinel);
+  }
+
+  /* Copy buttons */
+  var status = document.getElementById('copy-status');
+  if (navigator.clipboard && window.isSecureContext) {
+    $$('.copy').forEach(function (b) {
+      var reset;
+      b.hidden = false;
+      b.setAttribute('aria-label', b.getAttribute('data-label') || 'Copy commands');
+      b.addEventListener('click', function () {
+        var src = b.parentNode.querySelector('.cp') || b.parentNode.querySelector('pre');
+        navigator.clipboard.writeText(src.textContent.trim()).then(function () {
+          b.textContent = 'Copied'; b.classList.add('done'); status.textContent = 'Copied to the clipboard';
+          clearTimeout(reset);
+          reset = setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('done'); status.textContent = ''; }, 1600);
+        }, function () { status.textContent = 'Copy failed'; clearTimeout(reset); reset = setTimeout(function () { status.textContent = ''; }, 1600); });
+      });
+    });
+  }
+
+  /* Report: passing / failing tabs */
+  var report = document.getElementById('report');
+  var tablist = report && report.querySelector('.r-tabs');
+  if (tablist) {
+    var tabs = $$('.r-tab', tablist);
+    var panel = document.getElementById('report-panel');
+    var select = function (t, focus) {
+      tabs.forEach(function (x) { var on = x === t; x.setAttribute('aria-selected', on ? 'true' : 'false'); x.tabIndex = on ? 0 : -1; });
+      report.setAttribute('data-state', t.getAttribute('data-state'));
+      panel.setAttribute('aria-labelledby', t.id);
+      if (focus) t.focus();
+    };
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { select(t); });
+      t.addEventListener('keydown', function (e) {
+        var n = null;
+        if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') n = (i + tabs.length - 1) % tabs.length;
+        else if (e.key === 'Home') n = 0;
+        else if (e.key === 'End') n = tabs.length - 1;
+        if (n !== null) { e.preventDefault(); select(tabs[n], true); }
+      });
+    });
+    tablist.hidden = false;
+  }
+
+  if (!root.classList.contains('motion')) return;
+
+  /* ---------- Everything below runs only with motion allowed ---------- */
+
+  /* Reveal on scroll (one-shot) */
+  var once = function (els, cb, margin) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { cb(e.target); io.unobserve(e.target); } });
+    }, { rootMargin: margin || '0px 0px -10% 0px' });
+    els.forEach(function (el) { io.observe(el); });
+  };
+  once($$('.rv'), function (el) { el.classList.add('in'); });
+  once([document.getElementById('author'), document.getElementById('adapt-demo')], function (el) { el.classList.add('in'); }, '0px 0px -25% 0px');
+
+  /* QA loop: steps animate in, the rail fills as you scroll */
+  var steps = $$('#loop-list .lp');
+  var fill = document.getElementById('loop-fill');
+  var seen = 0;
+  once(steps, function (el) {
+    el.classList.add('in');
+    seen = Math.max(seen, steps.indexOf(el) + 1);
+    fill.style.transform = 'scaleY(' + (seen / steps.length) + ')';
+  }, '0px 0px -30% 0px');
+
+  /* Stats: count up once */
+  once($$('.stat-n[data-to]'), function (el) {
+    var to = +el.getAttribute('data-to'), suf = el.getAttribute('data-suffix') || '';
+    var t0 = null, dur = 1400;
+    var em = function (v) { el.innerHTML = v + '<em>' + suf + '</em>'; };
+    em(0);
+    var step = function (t) {
+      if (t0 === null) t0 = t;
+      var p = Math.min(1, (t - t0) / dur);
+      em(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+
+  /* ---------- Hero: phone + terminal, one synced timeline ---------- */
+  var stage = document.getElementById('stage');
+  var scr = document.getElementById('scr');
+  var finger = document.getElementById('finger');
+  var term = document.getElementById('hero-term');
+  var lines = {}; $$('.ln', term).forEach(function (l) { lines[l.getAttribute('data-k')] = l; });
+  var chips = {}; $$('.chip', stage).forEach(function (c) { chips[c.getAttribute('data-c')] = c; });
+  var hits = {}; $$('.hit', scr).forEach(function (h) { hits[h.getAttribute('data-h')] = h; });
+  var views = {}; $$('.view', scr).forEach(function (v) { views[v.getAttribute('data-v')] = v; });
+  var timers = [], running = false, inView = false;
+
+  var at = function (ms, fn) { timers.push(setTimeout(fn, ms)); };
+  var show = function (name) {
+    scr.setAttribute('data-screen', name);
+    Object.keys(views).forEach(function (k) { views[k].classList.toggle('cur', k === name); });
+  };
+  var line = function (k) { lines[k].classList.add('on'); };
+  var target = function (t) { return scr.querySelector('[data-t="' + t + '"]'); };
+  var moveTo = function (el, fx) {
+    var s = scr.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var k = s.width / scr.offsetWidth || 1;
+    var x = (r.left - s.left + r.width * (fx || 0.62)) / k, y = (r.top - s.top + r.height / 2) / k;
+    finger.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    finger.classList.add('show');
+  };
+  var tap = function (el) {
+    el.classList.add('pressed');
+    setTimeout(function () { el.classList.remove('pressed'); }, 260);
+    var ring = finger.firstElementChild;
+    if (ring.animate) ring.animate([{ transform: 'scale(.5)', opacity: 0.9 }, { transform: 'scale(2.4)', opacity: 0 }], { duration: 600, easing: 'ease-out' });
+    if (finger.animate) finger.animate([{ scale: '1' }, { scale: '.82' }, { scale: '1' }], { duration: 260 });
+  };
+  var snap = function () {
+    scr.classList.remove('snapping');
+    requestAnimationFrame(function () { scr.classList.add('snapping'); });
+    at(950, function () { scr.classList.remove('snapping'); });
+  };
+  var check = function (c) { hits[c].classList.add('on'); chips[c].classList.add('done'); line(c); };
+
+  var reset = function () {
+    show('settings');
+    finger.classList.remove('show');
+    scr.classList.remove('snapping');
+    term.classList.remove('running');
+    Object.keys(lines).forEach(function (k) { lines[k].classList.remove('on', 'typing'); });
+    Object.keys(chips).forEach(function (k) { chips[k].classList.remove('done'); });
+    Object.keys(hits).forEach(function (k) { hits[k].classList.remove('on'); });
+  };
+
+  var play = function () {
+    running = true;
+    reset();
+    at(300, function () { lines.cmd.classList.add('on', 'typing'); });
+    at(1500, function () { lines.cmd.classList.remove('typing'); line('lease'); term.classList.add('running'); });
+    at(2000, function () { moveTo(target('general')); });
+    at(2600, function () { tap(target('general')); });
+    at(2900, function () { show('general'); });
+    at(3500, snap);
+    at(4500, function () { moveTo(target('about')); });
+    at(5000, function () { tap(target('about')); });
+    at(5300, function () { show('about'); });
+    at(5900, snap);
+    at(6900, function () { check('c1'); });
+    at(7700, function () { check('c2'); });
+    at(8400, function () { moveTo(target('back-general'), 0.5); });
+    at(8900, function () { tap(target('back-general')); });
+    at(9200, function () { show('general'); hits.c1.classList.remove('on'); hits.c2.classList.remove('on'); });
+    at(9900, function () { check('c3'); });
+    at(10600, function () { term.classList.remove('running'); line('sum'); finger.classList.remove('show'); });
+    at(11100, function () { line('out'); });
+    at(15500, function () { timers = []; if (inView && !document.hidden) play(); else running = false; });
+  };
+  var stop = function () { timers.forEach(clearTimeout); timers = []; running = false; };
+
+  new IntersectionObserver(function (es) {
+    inView = es[0].isIntersecting;
+    if (inView && !running && !document.hidden) play();
+    else if (!inView && running) stop();
+  }, { threshold: 0.15 }).observe(stage);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stop();
+    else if (inView && !running) play();
+  });
+})();
+</script>
+</body>
+</html>

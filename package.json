@@ -1,0 +1,59 @@
+{
+  "name": "diemon",
+  "version": "0.1.0",
+  "description": "Diemon, your AI QA engineer for iOS apps: explores your app, writes the tests, runs them in a simulator, files bug drafts and keeps the tests up to date. The agent taps. Your checks decide.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "diemon": "dist/cli.js"
+  },
+  "files": [
+    "dist/",
+    "templates/",
+    "examples/",
+    "schemas/",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "keywords": [
+    "agent",
+    "ai",
+    "claude",
+    "e2e",
+    "ios",
+    "mcp",
+    "qa",
+    "qa-engineer",
+    "simulator",
+    "test-automation",
+    "testing",
+    "xcuitest"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "schemas": "npm run build && node scripts/generate-schemas.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "agent-device": "0.21.41",
+    "simlock": "0.8.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

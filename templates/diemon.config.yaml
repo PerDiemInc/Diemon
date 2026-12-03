@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/diemon.config.schema.json
+# Diemon configuration (see the Diemon README for every option).
+app:
+  bundleId: {{bundleId}}
+{{appLines}}
+  # urlSchemes: [myapp]               # the app's own URL schemes; the agent may open deep links to these only
+simulator:
+  device: "iPhone 16"                  # simulator model; SimLock leases a matching simulator
+  # runtime: "iOS 18.4"                # optional
+agent:
+  model: sonnet                        # passed to `claude -p --model`
+  # judgeModel: sonnet                 # model that answers `judged` checks (default: model)
+  maxTurns: 80
+  timeoutMinutes: 15
+hooks:                                 # optional shell commands, run by Diemon (never by the agent)
+  beforeRun: ""                        # e.g. "docker compose up -d && ./scripts/wait-healthy.sh"
+  beforeJourney: ""                    # e.g. "./scripts/reset-db.sh"
+  afterRun: ""                         # e.g. "docker compose down"
+# logs:                                # files the `log` check reads (only lines written during a journey count)
+#   api: ./logs/api.log
+safety:
+  neverPress: ["Pay", "Place order", "Buy", "Purchase", "Delete account", "Subscribe"]   # case-insensitive label prefixes
+  secrets: [".env"]                    # files whose VALUES are redacted from every log and report
+# signIn:                              # optional macro run before `start: signed-in` journeys (no model involved)
+#   steps:
+#     - { tap: "Sign in" }
+#     - { type: "${DIEMON_TEST_EMAIL}", into: "Email" }
+#     - { type: "${DIEMON_TEST_PASSWORD}", into: "Password" }
+#     - { tap: "Continue" }
+#     - { waitFor: "Home" }

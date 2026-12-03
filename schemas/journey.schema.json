@@ -1,0 +1,240 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://unpkg.com/diemon/schemas/journey.schema.json",
+  "title": "Diemon journey",
+  "description": "journeys/<id>.yaml: what the agent does (intent) and what must be true (checks).",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,79}$",
+      "description": "Matches the file name (<id>.yaml); used by diemon run --journey."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line, shown in reports and diemon list."
+    },
+    "status": {
+      "default": "active",
+      "description": "diemon run runs active journeys; draft and quarantined ones only when named with --journey.",
+      "type": "string",
+      "enum": [
+        "draft",
+        "active",
+        "quarantined"
+      ]
+    },
+    "start": {
+      "default": "fresh",
+      "description": "signed-in replays the signIn macro from the config first, without a model.",
+      "type": "string",
+      "enum": [
+        "fresh",
+        "signed-in"
+      ]
+    },
+    "tags": {
+      "default": [],
+      "description": "Select journeys with diemon run --tag <tag>.",
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$"
+      }
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 6000,
+      "description": "Numbered steps the agent follows, in plain language. Name the checks to call (\"check about-name\") and end with STOP."
+    },
+    "checks": {
+      "minItems": 1,
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+          },
+          "required": {
+            "default": true,
+            "description": "A required check decides the verdict; an optional one is only reported.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "What the check proves and on which screen, in one sentence."
+          },
+          "expect": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "element": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "labelPattern": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "identifier": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "role": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "selected": {
+                        "type": "boolean"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "state": {
+                    "default": "present",
+                    "type": "string",
+                    "enum": [
+                      "present",
+                      "absent"
+                    ]
+                  }
+                },
+                "required": [
+                  "element"
+                ],
+                "additionalProperties": false,
+                "description": "Something is (present) or is not (absent) on screen, evaluated by code against the UI snapshot the agent took when it called check."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "log": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "pattern": {
+                        "type": "string"
+                      },
+                      "minCount": {
+                        "default": 1,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "maxCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 10000
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "pattern"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "log"
+                ],
+                "additionalProperties": false,
+                "description": "A regex over a log file named under logs: in the config; only lines written during this journey count."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "command": {
+                    "type": "object",
+                    "properties": {
+                      "run": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "timeoutSeconds": {
+                        "default": 30,
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3600
+                      }
+                    },
+                    "required": [
+                      "run"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "command"
+                ],
+                "additionalProperties": false,
+                "description": "A shell command Diemon runs on the host after the session (never the agent); exit 0 passes."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "judged": {
+                    "type": "object",
+                    "properties": {
+                      "question": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    },
+                    "required": [
+                      "question"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "judged"
+                ],
+                "additionalProperties": false,
+                "description": "A separate model call answers a yes/no question about the screenshot; marked \"judged\" in the report."
+              }
+            ],
+            "description": "What must be true: element, log, command or judged."
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "expect"
+        ],
+        "additionalProperties": false
+      },
+      "description": "What must be true. Code evaluates them; the model never grades its own work."
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "intent",
+    "checks"
+  ],
+  "additionalProperties": false
+}

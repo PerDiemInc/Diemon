@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json
+id: settings-accessibility
+title: Accessibility opens and lists VoiceOver
+status: active
+start: fresh
+tags: [smoke]
+intent: |-
+  1. Take a snapshot of the Settings screen.
+  2. Tap "Accessibility". Take a snapshot.
+  3. Check accessibility-title, voiceover-row and root-list-gone. STOP.
+checks:
+  - id: accessibility-title
+    required: true
+    description: 'Check on the Accessibility page: its title "Accessibility" shows.'
+    expect: { element: { text: "Accessibility", role: StaticText }, state: present }
+  - id: voiceover-row
+    required: true
+    description: 'Check on the Accessibility page: the "VoiceOver" row is there.'
+    expect: { element: { label: "VoiceOver" }, state: present }
+  - id: root-list-gone
+    required: false
+    description: 'Check on the Accessibility page: the top-level "Screen Time" row is no longer shown.'
+    expect: { element: { label: "Screen Time" }, state: absent }

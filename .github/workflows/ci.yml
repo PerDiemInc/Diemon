@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Schemas are up to date
+        run: node scripts/generate-schemas.mjs && git diff --exit-code schemas/
+      - name: CLI smoke (no device)
+        run: |
+          node dist/cli.js --help
+          mkdir -p "$RUNNER_TEMP/diemon-smoke" && cd "$RUNNER_TEMP/diemon-smoke"
+          node "$GITHUB_WORKSPACE/dist/cli.js" init --example settings
+          node "$GITHUB_WORKSPACE/dist/cli.js" list
+          node "$GITHUB_WORKSPACE/dist/cli.js" run --dry-run

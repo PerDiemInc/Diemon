@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json
+id: settings-about
+title: General > About shows the device's name and iOS version
+status: active
+start: fresh
+tags: [smoke]
+intent: |-
+  1. Take a snapshot of the Settings screen.
+  2. Tap "General". Take a snapshot.
+  3. Tap "About". Take a snapshot; check about-name and about-ios.
+  4. Go back. Check general-title. STOP.
+checks:
+  - id: about-name
+    required: true
+    description: 'Check on the About page: the "Name" row is there.'
+    expect: { element: { label: "Name" }, state: present }
+  - id: about-ios
+    required: true
+    description: 'Check on the About page: the "iOS Version" row is there.'
+    expect: { element: { labelPattern: "^iOS Version" }, state: present }
+  - id: general-title
+    required: false
+    description: 'Check after going back: the General page title shows.'
+    expect: { element: { text: "General", role: StaticText }, state: present }

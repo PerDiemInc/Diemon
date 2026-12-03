@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json
+id: {{id}}
+title: {{title}}
+status: draft                          # draft | active | quarantined (`diemon run` runs active ones)
+start: fresh                           # fresh | signed-in
+tags: []
+intent: |-
+  1. Take a snapshot of the first screen.
+  2. Tap "...". Take a snapshot; check first-screen.
+  3. STOP.
+checks:
+  - id: first-screen
+    required: true
+    description: 'Check on the first screen: the "..." button is there.'
+    expect: { element: { label: "..." }, state: present }

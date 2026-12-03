@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/journey.schema.json
+id: settings-search
+title: Searching Settings for "about" finds the About page
+status: active
+start: fresh
+tags: [smoke]
+intent: |-
+  1. Take a snapshot of the Settings screen.
+  2. Tap the "Search" field (at the top or bottom of the screen). Type about (all lower case). Take a snapshot.
+  3. Check search-result and no-empty-state. STOP.
+checks:
+  - id: search-result
+    required: true
+    description: 'Check in the search results: a result whose label starts with "About" is listed.'
+    expect: { element: { labelPattern: "^About" }, state: present }
+  - id: no-empty-state
+    required: false
+    description: 'Check in the search results: Settings does not say "No Results".'
+    expect: { element: { text: "No Results" }, state: absent }

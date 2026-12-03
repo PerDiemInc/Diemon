@@ -1,0 +1,52 @@
+name: Bug report
+description: Diemon did something wrong (a wrong verdict, a crash, a confusing error).
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please **redact secrets and private app details** before pasting logs or reports.
+        Security problems go to the private channel in SECURITY.md, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what Diemon did instead.
+      placeholder: "diemon run --journey onboarding reported FAIL for intro-done, but the screen showed ..."
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The smallest config and journey that show it. The Settings example (`diemon init --example settings`) is ideal.
+      render: yaml
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: The relevant part of runs/<run id>/report.md, audit.jsonl or the error output (redacted).
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Diemon version
+      description: Output of `diemon --version`.
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: diemon doctor
+      description: Output of `diemon doctor` (macOS, Xcode, simulator runtime, Node, Claude Code CLI versions).
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: command
+    attributes:
+      label: Command
+      options: [run, author, sync, explore, init, doctor, report, list, new, ui, clean, other]
+    validations:
+      required: true

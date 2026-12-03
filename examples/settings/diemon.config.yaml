@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://unpkg.com/diemon/schemas/diemon.config.schema.json
+# Diemon example: the iOS Settings app. It is on every simulator, so nothing is built or installed.
+app:
+  bundleId: com.apple.Preferences      # no appPath and no build: a system app, launched as it is
+simulator:
+  device: "iPhone 16"                  # any simulator model your Xcode has, e.g. "iPhone 17"
+agent:
+  model: sonnet
+  maxTurns: 40
+  timeoutMinutes: 10
+safety:
+  neverPress: ["Erase All Content", "Reset", "Sign Out", "Delete", "Pay", "Buy", "Subscribe"]
+  secrets: [".env"]
