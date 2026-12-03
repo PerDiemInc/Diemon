@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}th,td{te
 img{max-width:180px;border:1px solid var(--line);border-radius:6px;display:block;margin-top:4px}a{color:var(--accent)}
 pre{white-space:pre-wrap}
 </style></head><body>
-<header><h1>Diemon</h1><nav><button data-tab="runs" class="on">Runs</button><button data-tab="journeys">Journeys</button><button data-tab="bugs">Bugs</button></nav></header>
+<header><h1>Diemon</h1><nav><button data-tab="runs" class="on">Runs</button><button data-tab="journeys">Journeys</button><button data-tab="bugs">Bugs</button><button data-tab="costs">Costs</button></nav></header>
 <main id="main"><p class="muted">Loading...</p></main>
 <script>
 const main = document.getElementById('main');
@@ -31,6 +31,8 @@ const badge = (v) => el('span', { class: 'badge ' + v }, String(v).toUpperCase()
 const api = (p) => fetch(p).then((r) => r.json());
 const fileUrl = (runId, p) => '/runs/' + encodeURIComponent(runId) + '/' + p.split('/').map(encodeURIComponent).join('/');
 const secs = (ms) => (Math.round(ms / 100) / 10) + ' s';
+const usd = (n) => n === undefined || n === null ? '' : (n === 0 ? '$0' : n < 0.01 ? '$' + n.toFixed(4) : '$' + n.toFixed(2));
+const tok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 
 async function runs() {
   const list = await api('/api/runs');
@@ -38,7 +40,7 @@ async function runs() {
   if (list.length === 0) { main.append(el('p', { class: 'muted' }, 'No runs yet. Run diemon run.')); return; }
   for (const r of list) {
     main.append(el('div', { class: 'card' }, el('div', { class: 'row', onclick: () => run(r.runId) }, badge(r.verdict), el('strong', {}, r.runId),
-      el('span', { class: 'muted' }, r.bundleId + ' · ' + r.journeys.length + ' journeys · ' + secs(r.durationMs) + ' · exit ' + r.exitCode))));
+      el('span', { class: 'muted' }, r.bundleId + ' · ' + r.journeys.length + ' journeys' + (r.journeys.some((j) => j.mode !== 'live') ? ' (' + r.journeys.filter((j) => j.mode !== 'live').length + ' replayed)' : '') + ' · ' + secs(r.durationMs) + (r.costUsd === undefined ? '' : ' · ' + usd(r.costUsd) + ', ' + tok(r.tokens) + ' tokens') + ' · exit ' + r.exitCode))));
   }
 }
 
@@ -46,10 +48,21 @@ async function run(id) {
   const r = await api('/api/runs/' + encodeURIComponent(id));
   main.replaceChildren(el('p', {}, el('a', { href: '#', onclick: (e) => { e.preventDefault(); runs(); } }, '← all runs'), ' · ', el('a', { href: fileUrl(id, 'report.html'), target: '_blank' }, 'report.html')));
   main.append(el('h2', {}, badge(r.verdict), ' ', r.runId), el('p', { class: 'muted' }, r.app.bundleId + ' on ' + r.simulator.device + ' · model ' + r.agent.model + ' · ' + r.startedAt));
+  if (r.usage) main.append(el('p', { class: 'muted' }, 'cost ' + usd(r.usage.costUsd) + ', ' + tok(r.usage.inputTokens + r.usage.outputTokens + r.usage.cacheCreationTokens + r.usage.cacheReadTokens) + ' tokens in ' + r.usage.calls + ' model calls' + (r.simulator.mode ? ' · simulator ' + r.simulator.mode : '') + (r.app.buildCache ? ' · build cache ' + r.app.buildCache.status : '')));
   for (const n of r.notes) main.append(el('p', { class: 'muted' }, n));
   for (const j of r.journeys) {
     const card = el('div', { class: 'card' }, el('h3', {}, badge(j.verdict), ' ', j.id), el('p', {}, j.title),
       el('p', { class: 'muted' }, 'session ' + j.session.status + ', ' + j.session.turns + ' turns, ' + j.toolCalls + ' tool calls' + (j.session.reason ? ' — ' + j.session.reason : '')));
+    const rp = j.replay || {};
+    const how = [j.mode || 'live'];
+    if (rp.steps) how.push(rp.replayed + ' of ' + rp.steps + ' steps replayed in ' + secs(rp.replayMs || 0));
+    if (rp.agentMs) how.push('agent ' + secs(rp.agentMs));
+    if (rp.stale) how.push('stale at step ' + rp.stale.step + ' (' + rp.stale.what + '): ' + rp.stale.reason);
+    if (rp.why && (j.mode || 'live') === 'live') how.push('live because: ' + rp.why);
+    if (j.usage) how.push(usd(j.usage.costUsd) + ', ' + tok(j.usage.inputTokens + j.usage.outputTokens + j.usage.cacheCreationTokens + j.usage.cacheReadTokens) + ' tokens');
+    if (rp.saved) how.push('saved ' + tok(rp.saved.tokens) + ' tokens (' + usd(rp.saved.usd) + ') vs the live pass ' + rp.saved.baselineRunId);
+    if (rp.recording) how.push(rp.recording);
+    card.append(el('p', { class: 'muted' }, how.join(' · ')));
     for (const reason of j.reasons) card.append(el('p', { class: 'muted' }, reason));
     const tbody = el('tbody');
     for (const c of j.checks) {
@@ -85,7 +98,19 @@ async function bugs() {
   for (const b of list) main.append(el('div', { class: 'card' }, el('a', { href: fileUrl(b.runId, b.path), target: '_blank' }, b.title), el('div', { class: 'muted' }, b.runId + ' · ' + b.path)));
 }
 
-const tabs = { runs, journeys, bugs };
+async function costs() {
+  const data = await api('/api/costs');
+  main.replaceChildren();
+  const tbody = el('tbody');
+  for (const [k, v] of Object.entries(data.totals)) tbody.append(el('tr', {}, el('td', {}, k), el('td', {}, usd(v.costUsd)), el('td', {}, tok(v.tokens)), el('td', {}, String(v.calls))));
+  main.append(el('p', { class: 'muted' }, 'What the model calls cost, as claude reports it (.diemon/costs.jsonl). With a subscription login this is what the same tokens would cost on the API.'),
+    el('table', {}, el('thead', {}, el('tr', {}, ...['Command', 'Cost', 'Tokens', 'Calls'].map((h) => el('th', {}, h)))), tbody));
+  const recent = el('tbody');
+  for (const e of data.recent) recent.append(el('tr', {}, el('td', {}, e.at), el('td', {}, e.command), el('td', {}, e.runId ? el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); run(e.runId); } }, e.runId) : (e.journeys || []).join(', ')), el('td', {}, usd(e.costUsd)), el('td', {}, tok(e.tokens))));
+  main.append(el('h3', {}, 'Latest'), el('table', {}, el('thead', {}, el('tr', {}, ...['When', 'Command', 'Run or journeys', 'Cost', 'Tokens'].map((h) => el('th', {}, h)))), recent));
+}
+
+const tabs = { runs, journeys, bugs, costs };
 for (const b of document.querySelectorAll('nav button')) b.onclick = () => {
   for (const x of document.querySelectorAll('nav button')) x.classList.toggle('on', x === b);
   tabs[b.dataset.tab]().catch((e) => main.replaceChildren(el('p', {}, 'Error: ' + e)));

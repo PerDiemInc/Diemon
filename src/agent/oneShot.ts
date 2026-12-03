@@ -1,5 +1,6 @@
 import { statSync } from 'node:fs';
 import { type Exec, realExec } from '../exec.js';
+import { type Usage, usageFromResult } from './usage.js';
 import { AUTH_FIX, ISOLATION_ARGS, brief, claudeEnvOverlay, isAuthFailureText, modelArgs, tail } from './claude.js';
 
 export type OneShotErrorKind = 'auth' | 'timeout' | 'crash' | 'invalid_output';
@@ -73,6 +74,8 @@ export type OneShotOptions = {
   readDir?: string;
   claudeBin?: string;
   exec?: Exec;
+  /** Called with what the call cost, whenever claude reported it (also for an answer that is then refused). */
+  onUsage?: (usage: Usage) => void;
 };
 
 /**
@@ -100,6 +103,8 @@ export async function runOneShot(o: OneShotOptions): Promise<Record<string, unkn
   } catch {
     envelope = undefined;
   }
+  const usage = usageFromResult(envelope);
+  if (usage !== undefined) o.onUsage?.(usage);
   const isError = envelope?.is_error === true || (typeof envelope?.subtype === 'string' && envelope.subtype.startsWith('error'));
   const resultText = typeof envelope?.result === 'string' ? envelope.result : '';
   if (r.code !== 0 || isError) {

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { OneShotError, runOneShot } from '../agent/oneShot.js';
+import type { Usage } from '../agent/usage.js';
 import type { LoadedConfig } from '../config/schema.js';
 import type { Exec } from '../exec.js';
 import { JOURNEYS_DIR, type LoadedJourney } from '../journey/load.js';
@@ -218,6 +219,8 @@ export type SyncResult = {
 };
 
 export type SyncOptions = {
+  /** Called with what each model call cost. */
+  onUsage?: (usage: Usage) => void;
   config: Pick<LoadedConfig, 'root' | 'app' | 'agent' | 'logs' | 'signIn'>;
   journeys: readonly LoadedJourney[];
   repo?: string;
@@ -251,6 +254,7 @@ export async function syncJourneys(o: SyncOptions): Promise<SyncResult> {
         model: o.config.agent.model,
         timeoutMs: o.timeoutMs ?? 300_000,
         exec: o.claudeExec ?? o.exec,
+        ...(o.onUsage === undefined ? {} : { onUsage: o.onUsage }),
       });
     } catch (error) {
       if (error instanceof OneShotError && error.kind === 'invalid_output' && attempt === 1) {

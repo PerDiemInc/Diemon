@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { type Usage, usageFromResult } from './usage.js';
 import { StringDecoder } from 'node:string_decoder';
 import { redact, redactDeep } from '../safety/redact.js';
 import { brief, isAuthFailureText } from './claude.js';
@@ -141,6 +142,8 @@ export class StreamInterpreter {
   finished?: { summary: string };
   /** The final `result` event. */
   result?: { isError: boolean; text: string; subtype: string | undefined };
+  /** What the session cost, from the `result` event (cost, tokens, turns). */
+  usage?: Usage;
   /** Why the CLI's own error events say authentication failed. */
   authEvidence?: string;
 
@@ -337,6 +340,8 @@ export class StreamInterpreter {
     const isError = event.is_error === true || (subtype !== undefined && subtype.startsWith('error'));
     const text = typeof event.result === 'string' ? event.result : '';
     this.result = { isError, text: brief(text, RESULT_TEXT_CHARS), subtype };
+    const usage = usageFromResult(event);
+    if (usage !== undefined) this.usage = usage;
     if (isError && this.authEvidence === undefined && (event.api_error_status === 401 || isAuthFailureText(text, { errorText: true }))) {
       this.authEvidence = brief(text || `api_error_status ${String(event.api_error_status)}`, 300);
     }

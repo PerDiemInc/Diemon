@@ -68,10 +68,17 @@ export class FakeDevice implements DeviceLike {
 
   async press(target: string): Promise<ActionResult> {
     this.pressed.push(target);
-    const label = /"([^"]*)"/.exec(target)?.[1] ?? target;
+    const label = target.startsWith('@') ? (this.refLabel(target.slice(1)) ?? target) : (/"([^"]*)"/.exec(target)?.[1] ?? target);
     const next = this.routes[label] ?? this.routes[target];
     if (next !== undefined) this.screen = next;
     return { message: `Tapped ${target}` };
+  }
+
+  /** The label of a ref on the current screen. */
+  refLabel(ref: string): string | undefined {
+    const nodes = (JSON.parse(this.screens[this.screen] ?? '{"data":{"nodes":[]}}') as { data: { nodes: { ref?: string; label?: string; identifier?: string }[] } }).data.nodes;
+    const n = nodes.find((x) => x.ref === ref);
+    return n?.label ?? n?.identifier;
   }
 
   async fill(_target: string, text: string): Promise<ActionResult> {

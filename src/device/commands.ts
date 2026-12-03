@@ -88,7 +88,7 @@ export function osVersion(runtime: string): string {
 
 export const simlock = {
   /** A DETACHED lease with a TTL: a crashed Diemon leaves nothing renewing it, so it expires by itself. */
-  lease: (o: { device: string; ttlMinutes: number; runtime?: string }): Invocation =>
+  lease: (o: { device: string; ttlMinutes: number; runtime?: string; mode?: SimMode }): Invocation =>
     local('simlock', [
       'lease',
       '--platform',
@@ -96,6 +96,7 @@ export const simlock = {
       '--device',
       assertDeviceModel(o.device),
       ...(o.runtime === undefined ? [] : ['--os', osVersion(o.runtime)]),
+      ...(o.mode === undefined ? [] : ['--mode', assertMode(o.mode)]),
       '--detach',
       '--ttl',
       `${o.ttlMinutes}m`,
@@ -106,7 +107,30 @@ export const simlock = {
   release: (leaseId: string): Invocation => local('simlock', ['release', assertToken(leaseId, 'lease id')]),
   listLeases: (): Invocation => local('simlock', ['list', '--leases']),
   version: (): Invocation => local('simlock', ['--version']),
+  /** `simlock status --json`: capacity and the warm pool's targets (configured or learned, ready, booting). */
+  status: (): Invocation => local('simlock', ['status', '--json']),
+  /**
+   * `simlock simctl spawn <udid> defaults import com.apple.assistant.support <plist>` inside a leased simulator: the
+   * "Offline Dictation Status" preferences a full simulator's Siri daemon writes at its first boot. SimLock erases a
+   * device between leases, and an erased SLIM device never gets them: every keyboard then loops in the dictation
+   * availability check (thousands of Siri errors a second, typing freezes). So it is imported on EVERY slim lease.
+   * Through SimLock's own simctl passthrough, which reaches its private device set.
+   */
+  seedOfflineDictation: (udid: string): Invocation =>
+    local('simlock', ['simctl', 'spawn', assertToken(udid, 'udid'), 'defaults', 'import', 'com.apple.assistant.support', OFFLINE_DICTATION_PLIST]),
+  /** `simlock warm forget ios <model> [<os>] --mode <mode>`: SimLock stops keeping a learned kind warm (its idle devices shut down). */
+  warmForget: (o: { device: string; runtime?: string; mode: SimMode }): Invocation =>
+    local('simlock', ['warm', 'forget', 'ios', assertDeviceModel(o.device), ...(o.runtime === undefined ? [] : [osVersion(o.runtime)]), '--mode', assertMode(o.mode)]),
 };
+
+export type SimMode = 'slim' | 'full';
+export function assertMode(mode: unknown): SimMode {
+  if (mode !== 'slim' && mode !== 'full') throw new Error(`simulator mode must be slim or full: ${JSON.stringify(String(mode)).slice(0, 40)}`);
+  return mode;
+}
+
+/** Captured from a full iOS 26.4 simulator: language flags of the dictation service, nothing about a person or an account. */
+export const OFFLINE_DICTATION_PLIST = join(PACKAGE_ROOT, 'assets', 'simulator', 'com.apple.assistant.support.plist');
 
 /** Where an agent-device command is aimed. */
 export type DeviceTarget = { udid: string; deviceSet: string; session: string };

@@ -10,8 +10,14 @@ import { loadJourneyFile } from '../journey/load.js';
 import { registerRunSecrets } from '../run/secrets.js';
 import { loadToolkitConfig } from './config.js';
 import { serveStdio } from './server.js';
-import { writeToolkitState } from './state.js';
+import { type ToolkitState, readToolkitState, writeToolkitState } from './state.js';
 import { createToolkit } from './tools.js';
+
+/** The state a replay left in the session directory, to continue from. */
+function resumeFrom(sessionDir: string, typed: readonly string[] | undefined): { initialState?: ToolkitState; initialTyped?: readonly string[] } {
+  const state = readToolkitState(sessionDir);
+  return { ...(state === null ? {} : { initialState: state }), ...(typed === undefined ? {} : { initialTyped: typed }) };
+}
 
 /**
  * The stdio MCP server the agent session starts (`claude -p --mcp-config ...`). The orchestrator
@@ -42,6 +48,7 @@ export async function main(argv: string[]): Promise<number> {
     logMarks: tk.logMarks,
     maxCalls: tk.maxCalls,
     saveState: (state) => writeToolkitState(tk.sessionDir, state),
+    ...(tk.resume === true ? resumeFrom(tk.sessionDir, tk.typed) : {}),
   });
   writeToolkitState(tk.sessionDir, toolkit.state());
   store.audit.append({ type: 'toolkit_start', bundleId: tk.bundleId, tools: toolkit.tools.map((t) => t.name) });

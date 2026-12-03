@@ -202,3 +202,77 @@ Requirements: Node >= 22.13, macOS with Xcode and at least one iOS simulator run
   test fails when the committed files are stale. They are published in the npm package and referenced as
   `https://unpkg.com/diemon/schemas/<file>` from the `# yaml-language-server: $schema=...` first line of every
   template, example and generated journey. Refinements that JSON Schema cannot express stay in code.
+
+## Decisions: faster and cheaper runs (0.2.0)
+
+Four features ported from the internal tool this project was extracted from, made generic.
+
+- **Replay without a model.** The toolkit records every served device action and check in `toolkit-state.json`
+  (`actions`): a press or type target as selector alternatives built from the element the ref named in the
+  latest snapshot (`id="…"`, `role="<kind>" label="…"`, `label="…"`; an agent's own selector is kept if the
+  replay can verify it), never a ref or a point; typed text only as a span of the journey's `intent` (a typed
+  string that is not in the intent makes the step unstorable, so secrets never reach a script); scroll, swipe,
+  back, wait, relaunch, deep links (only if redaction leaves them unchanged) and `check` ids. A labelled element
+  whose label redaction would rewrite is unstorable too.
+  After a PASS that the agent drove (`live` or `replay+fallback`) with `run.record: true` (default), Diemon
+  compiles `.diemon/replays/<id>.json` (`diemon-replay-v1`) when the session called `finish`, no call was
+  refused or failed, every recorded check result passed (judged: pending), every required non-command,
+  non-log check was checked, and every action is storable. The script carries a digest of the journey's id,
+  intent, start and checks (any edit makes it stale), its source run, and a `baseline`: the usage and duration
+  of the last fully live pass it descends from (kept across `replay+fallback` recompiles).
+  With `run.replay: auto` (default) a journey with a current script is replayed in-process through
+  `createToolkit` on the run's device, with the same guards: press/type poll snapshots for up to 10 s until
+  exactly one element with a ref matches the first decisive alternative (ambiguity fails closed), then act on
+  that ref; `check` steps first call `toolkit.preview` (a code evaluation that records nothing: no result, no
+  budget) up to 3 times, 2 s and 4 s apart, and call `check` only when it would pass; when every step is done the
+  replay calls `finish`. At the first step it cannot do, the replay's state is left in the session directory and
+  the agent session starts with `resume: true` in its toolkit config (the MCP toolkit continues that state:
+  checks, actions, call count, typed texts) and a `CONTINUE FROM HERE` block in the prompt (steps replayed, the
+  stale step and why, checks recorded so far, as escaped JSON data). Verdicts are computed exactly as for a live
+  session (`finalizeChecks` from evidence, command checks and judged reviews after the session). A check that
+  never matches during replay is never recorded as a failure by the replay. `run.replay: only` never calls the
+  agent: no current script is BLOCKED ("replay only: …"), a stale step is INCONCLUSIVE. `off` runs live. CLI:
+  `--replay`, `--replay-only`, `--no-replay`. The replay toolkit's call budget is the agent's plus 12 per step,
+  and a resumed agent gets its full budget on top of the calls the replay made.
+  Deviation from the internal tool: there, a stale replay made the attempt inconclusive and a rerun started live
+  from scratch; here the agent continues from the stale step in the same attempt. Scripts are built from the
+  toolkit's own records instead of agent-device's `.ad` recordings, and judged checks replay (they are still
+  reviewed by the judge model).
+- **Slim simulators and the warm pool.** `simulator.mode` (`slim` | `full`): unset resolves to slim when
+  `xcrun simctl list runtimes --json` shows an available iOS runtime at or above SimLock's 18.5 floor (the
+  configured `runtime`, or any), else full; it is passed as `simlock lease --mode`. On every slim lease, before
+  the app is installed or opened, Diemon runs `simlock simctl spawn <udid> defaults import
+  com.apple.assistant.support assets/simulator/com.apple.assistant.support.plist`: SimLock erases devices between
+  leases, and an erased slim device lacks "Offline Dictation Status", which makes keyboards loop (thousands of
+  dictation errors a second, typing freezes). Keeping SimLock's siri slim category enabled did not fix that in the
+  internal tool; importing the plist did. A failed import is a run note, not a BLOCK. Nothing runs `killall`
+  inside a simulator (the iOS 26.4 runtime has none). `simulator.warmPool` (0-8, default 1): Diemon never edits
+  SimLock's config. 1 relies on SimLock's learned target; 0 runs `simlock warm forget ios <model> [<os>] --mode
+  <mode>` after the lease is released; more than 1 is checked against `simlock status --json` and, when no
+  configured target is big enough, a note and `diemon doctor` print the `simlock config set warmPool.targets`
+  line. `diemon doctor` (with a config) adds `sim mode` and `warm pool` lines; a daemon that is not running is a
+  warning.
+- **Native build cache.** For `app.build.command` only. Key: sha256 of canonical JSON over the schema version,
+  `[path, blob id]` of every file `git ls-files --cached --others --exclude-standard` lists for
+  `app.build.cache.inputs` (git `:(glob)` pathspecs relative to the config; default `ios/**`, `**/Podfile.lock`,
+  `Gemfile.lock`, `package-lock.json`, `patches/**`) hashed from the work tree with `git hash-object
+  --stdin-paths`, `xcodebuild -version`, `node --version`, `ruby --version`, the bundle id, the build command and
+  the output path. Entries: `.diemon/build-cache/<key>/<App>.app` + `meta.json`; a hit is verified (key, schema,
+  bundle id, the `CFBundleExecutable`'s sha256) and restored with `cp -cR` (falling back to `cp -R`); a miss
+  builds, then stores only a build whose `CFBundleIdentifier` is the configured bundle id (temporary directory,
+  then rename) and prunes to the 3 most recently used. Not a git work tree, no matching input, or any read error:
+  off for that build with a note. Never fatal; only the build command itself can fail the run. Reported as
+  `app.buildCache` (`hit` | `miss` | `off`, key prefix, notes); `--no-build-cache` and
+  `app.build.cache.enabled: false` turn it off. Simpler than the internal cache (no per-key lock, no
+  node_modules state, no Xcode-project outside references): widen `inputs` for a project that needs it.
+- **Cost.** `usageFromResult` reads `total_cost_usd`, `usage.{input,output,cache_creation_input,
+  cache_read_input}_tokens` and `num_turns` from the `result` event of both `stream-json` (agent sessions,
+  `SessionResult.usage`) and `json` (one-shot calls, `onUsage` callback, also called when the answer is then
+  refused). A journey's `usage` is its agent session plus its judged reviews; the run's is the sum. Reports
+  (md/html/json) and `diemon ui` show both; replayed journeys show `saved` tokens and USD against the script's
+  baseline (negative when the fallback cost more). `author`, `sync` and `explore` print their cost, and every
+  command that called a model appends one line to `.diemon/costs.jsonl` (the dashboard's Costs tab and
+  `/api/costs`). `--max-cost <usd>`: after each journey the run's spent USD is compared, and once it is greater,
+  every journey not yet started is BLOCKED with `budget: not started, …` (exit 3). The figure is what claude
+  reports; with a subscription login it is the API-equivalent cost, not money charged.
+

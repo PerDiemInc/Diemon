@@ -3,7 +3,9 @@ import { type IncomingMessage, type Server, type ServerResponse, createServer } 
 import { extname, join, resolve, sep } from 'node:path';
 import { RUN_ID, lastVerdicts, listRunIds, readRunReport } from '../commands/runs.js';
 import type { LoadedJourney } from '../journey/load.js';
+import { totalTokens } from '../agent/usage.js';
 import { BUGS_DIR } from '../report/model.js';
+import { type CostEntry, costTotals } from '../run/costs.js';
 import { UI_PAGE } from './page.js';
 
 const TYPES: Record<string, string> = {
@@ -16,7 +18,7 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
 };
 
-export type UiOptions = { runsDir: string; journeys: () => { journeys: LoadedJourney[]; errors: string[] } };
+export type UiOptions = { runsDir: string; journeys: () => { journeys: LoadedJourney[]; errors: string[] }; costs?: () => CostEntry[] };
 
 function send(res: ServerResponse, status: number, body: string, type = 'application/json; charset=utf-8'): void {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
@@ -46,6 +48,7 @@ export function safeRunFile(runsDir: string, runId: string, rel: string): string
  *   /api/runs/<id>             a run's run-report.json
  *   /api/journeys              journeys with their last verdict
  *   /api/bugs                  every bug draft of every run
+ *   /api/costs                 model cost per command (.diemon/costs.jsonl), totals and the latest entries
  *   /runs/<id>/<path>          a file of a run (screenshots, report.html, bugs/*.md)
  */
 export function handler(opts: UiOptions): (req: IncomingMessage, res: ServerResponse) => void {
@@ -61,7 +64,18 @@ export function handler(opts: UiOptions): (req: IncomingMessage, res: ServerResp
           .flatMap((id) => {
             try {
               const r = readRunReport(opts.runsDir, id);
-              return [{ runId: r.runId, startedAt: r.startedAt, durationMs: r.durationMs, verdict: r.verdict, exitCode: r.exitCode, bundleId: r.app.bundleId, journeys: r.journeys.map((j) => ({ id: j.id, verdict: j.verdict })) }];
+              return [
+                {
+                  runId: r.runId,
+                  startedAt: r.startedAt,
+                  durationMs: r.durationMs,
+                  verdict: r.verdict,
+                  exitCode: r.exitCode,
+                  bundleId: r.app.bundleId,
+                  journeys: r.journeys.map((j) => ({ id: j.id, verdict: j.verdict, mode: j.mode ?? 'live' })),
+                  ...(r.usage === undefined ? {} : { costUsd: r.usage.costUsd, tokens: totalTokens(r.usage) }),
+                },
+              ];
             } catch {
               return [];
             }
@@ -80,6 +94,11 @@ export function handler(opts: UiOptions): (req: IncomingMessage, res: ServerResp
         const { journeys, errors } = opts.journeys();
         const last = lastVerdicts(opts.runsDir);
         return json(res, { errors, journeys: journeys.map((j) => ({ id: j.id, title: j.title, status: j.status, tags: j.tags, start: j.start, checks: j.checks.length, last: last.get(j.id) ?? null })) });
+      }
+      if (path === '/api/costs') {
+        const entries = opts.costs?.() ?? [];
+        const totals = costTotals(entries);
+        return json(res, { totals: Object.fromEntries(Object.entries(totals).map(([k, u]) => [k, { costUsd: u.costUsd, tokens: totalTokens(u), calls: u.calls }])), recent: entries.slice(-50).reverse().map((e) => ({ at: e.at, command: e.command, runId: e.runId ?? null, journeys: e.journeys ?? [], costUsd: e.usage.costUsd, tokens: totalTokens(e.usage) })) });
       }
       if (path === '/api/bugs') {
         const bugs: { runId: string; path: string; title: string }[] = [];

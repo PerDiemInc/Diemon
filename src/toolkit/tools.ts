@@ -4,12 +4,13 @@ import { evaluateElement } from '../checks/element.js';
 import { type LogMarks, evaluateLog, readLogSince } from '../checks/log.js';
 import { compileTextPattern } from '../checks/pattern.js';
 import { brief } from '../checks/types.js';
-import { type ParsedSnapshot, findBlockingAlert, parseSnapshot } from '../device/snapshot.js';
+import { type ParsedSnapshot, type SnapshotNode, findBlockingAlert, parseSnapshot } from '../device/snapshot.js';
 import type { ActionResult, DeviceLike, SnapshotResult } from '../device/types.js';
 import { type Check, type Journey, checkKind } from '../journey/schema.js';
 import { RefLabels, neverPressDenial } from '../safety/neverPress.js';
 import { redact, registerSecret, scrub } from '../safety/redact.js';
-import { type Finding, type RecordedCheck, type ToolkitState, type UxNote, emptyState } from './state.js';
+import { alternativesFor, parseAlternative } from '../replay/selector.js';
+import { type Finding, type RecordedAction, type RecordedCheck, type ToolkitState, type UxNote, emptyState } from './state.js';
 
 export const TOOL_NAMES = [
   'snapshot',
@@ -36,6 +37,8 @@ export const MAX_AUTO_SCREENSHOTS = 10;
 export const MAX_WAIT_SECONDS_TOTAL = 120;
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const MIN_TRACKED_TYPED_CHARS = 3;
+/** One line of a settle diff: `+ @e1~s66 [button] "Next" id=next`. */
+const DIFF_LINE = /@([A-Za-z0-9~_-]+)\s+\[([^\]]*)\](?:\s+"((?:[^"\\]|\\.)*)")?(?:.*?\bid=(\S+))?/;
 /** Whitespace, backslash, controls and invisible or bidi formatting characters: never in a URL the agent opens. */
 const UNSAFE_URL_CHARS = new RegExp('[\\s\\\\\\u0000-\\u001f\\u007f-\\u009f\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069]');
 
@@ -63,12 +66,25 @@ export type ToolkitDeps = {
   saveState?: (state: ToolkitState) => void;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
+  /** Continue from this state (a replay handed over to the agent): its checks, actions and call count carry on. */
+  initialState?: ToolkitState;
+  /** Text already typed this journey (by the replay), for the typed-echo guard. */
+  initialTyped?: readonly string[];
 };
 
 export type Toolkit = {
   readonly tools: readonly ToolDef[];
   call(name: string, args: unknown): Promise<ToolResult>;
   state(): ToolkitState;
+  /**
+   * Evaluates a check against the app right now WITHOUT recording anything (no result, no budget used). Used by
+   * the replay to see whether the recorded moment has been reached before it calls `check`. Not a tool.
+   */
+  preview(checkId: string): Promise<{ passed: boolean; detail: string }>;
+  /** The nodes of the latest `snapshot` call (with refs), for the replay to find its targets. */
+  latestNodes(): SnapshotNode[];
+  /** Text typed this journey (for handing over to the agent's toolkit). */
+  typedTexts(): string[];
 };
 
 /** The agent asked for something the toolkit will not do (policy, input, budget). Audited as a refusal. */
@@ -115,12 +131,93 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
   const checksById = new Map<string, Check>(journey.checks.map((c) => [c.id, c]));
   const schemes = new Set(deps.urlSchemes.map((s) => s.toLowerCase()));
   const refs = new RefLabels();
-  const typed = new Set<string>();
-  const state = emptyState(journey.id);
+  const typed = new Set<string>(deps.initialTyped ?? []);
+  const state: ToolkitState = deps.initialState === undefined ? emptyState(journey.id) : { ...structuredClone(deps.initialState), finished: null };
+  state.actions ??= [];
+  state.errors ??= 0;
+  /** What each ref of the latest snapshot (and of later settle diffs) is, to name it by selector in a recorded action. */
+  const refNodes = new Map<string, Pick<SnapshotNode, 'label' | 'identifier' | 'kind' | 'type'>>();
+  let lastNodes: SnapshotNode[] = [];
   let waited = 0;
   let busy = false;
 
   const audit = (event: { type: string } & Record<string, unknown>): void => store.audit.append(event);
+
+  function rememberNodes(evidenceId: string): void {
+    refNodes.clear();
+    try {
+      lastNodes = parseSnapshot(store.evidence.readText(evidenceId)).nodes;
+    } catch {
+      lastNodes = [];
+    }
+    for (const n of lastNodes) if (n.ref !== undefined) refNodes.set(n.ref.replace(/^@/, ''), n);
+  }
+
+  /** Refs a settle diff reported (`+ @e1~s66 [button] "Next" id=next`). */
+  function rememberDiff(lines: readonly string[] | undefined): void {
+    for (const line of lines ?? []) {
+      const m = DIFF_LINE.exec(line);
+      if (m === null || !line.trimStart().startsWith('+')) continue;
+      const label = m[3]?.replace(/\\(.)/g, '$1');
+      refNodes.set(m[1] as string, { kind: m[2] as string, ...(label === undefined ? {} : { label }), ...(m[4] === undefined ? {} : { identifier: m[4] }) });
+    }
+  }
+
+  /** The selector alternatives of a press/type target, or why it cannot go into a script. */
+  function nameTarget(target: string): Pick<RecordedAction, 'storable' | 'why' | 'target'> {
+    let alts: string[];
+    if (target.startsWith('@')) {
+      const key = target.slice(1).trim();
+      const node = refNodes.get(key) ?? refNodes.get(key.split('~')[0] as string);
+      if (node === undefined) return { storable: false, why: 'pressed a ref that no snapshot named' };
+      alts = alternativesFor(node);
+      if (alts.length === 0) return { storable: false, why: 'the element has neither label nor identifier' };
+    } else {
+      if (parseAlternative(target) === undefined) return { storable: false, why: 'a selector the replay cannot verify' };
+      alts = [target];
+    }
+    const safe = alts.filter((a) => redact(a) === a);
+    if (safe.length === 0) return { storable: false, why: 'the element is named by text that redaction rewrites' };
+    return { storable: true, target: safe };
+  }
+
+  /** Where `text` sits in the journey's intent (typed text is only ever stored as such a span). */
+  function intentSpan(text: string): Pick<RecordedAction, 'storable' | 'why' | 'intentSpan'> {
+    if (text === '') return { storable: true, intentSpan: { start: 0, length: 0 } };
+    const start = journey.intent.indexOf(text);
+    if (start < 0) return { storable: false, why: 'typed text that is not in the journey intent' };
+    return { storable: true, intentSpan: { start, length: text.length } };
+  }
+
+  /** The action a served call becomes in a replay script (computed BEFORE the call: refs belong to the screen it acted on). */
+  function actionFor(name: string, args: Record<string, unknown>): RecordedAction | undefined {
+    switch (name) {
+      case 'press':
+        return { tool: 'press', ...nameTarget(String(args.target)) };
+      case 'type': {
+        const t = nameTarget(String(args.target));
+        const span = intentSpan(String(args.text));
+        const storable = t.storable && span.storable;
+        return { tool: 'type', storable, ...(storable ? {} : { why: t.why ?? span.why }), ...(t.target === undefined ? {} : { target: t.target }), ...(span.intentSpan === undefined ? {} : { intentSpan: span.intentSpan }) };
+      }
+      case 'scroll':
+      case 'swipe':
+        return { tool: name, storable: true, direction: args.direction as RecordedAction['direction'] };
+      case 'back':
+      case 'relaunch_app':
+        return { tool: name, storable: true };
+      case 'wait':
+        return { tool: 'wait', storable: true, seconds: Number(args.seconds) };
+      case 'open_deep_link': {
+        const url = String(args.url);
+        return redact(url) === url ? { tool: 'open_deep_link', storable: true, url } : { tool: 'open_deep_link', storable: false, why: 'a link that redaction rewrites' };
+      }
+      case 'check':
+        return { tool: 'check', storable: true, checkId: String(args.id) };
+      default:
+        return undefined;
+    }
+  }
 
   // ---- observation ---------------------------------------------------------------------------
 
@@ -131,6 +228,7 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
     async () => {
       const snap = await device.snapshot();
       refs.setSnapshot(snap.text);
+      rememberNodes(snap.ref.id);
       return { text: `Snapshot ${snap.ref.id}\n${redact(snap.text)}` };
     },
   );
@@ -161,6 +259,7 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
       }
       const r = await device.press(args.target);
       refs.addLines(r.diff);
+      rememberDiff(r.diff);
       return { text: actionText(`Pressed ${args.target}.`, r) };
     },
   );
@@ -173,6 +272,7 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
       if (args.text.length >= 6) registerSecret(args.text);
       const r = await device.fill(args.target, args.text);
       refs.addLines(r.diff);
+      rememberDiff(r.diff);
       for (const t of [args.text, args.text.trim()]) if (t.length >= MIN_TRACKED_TYPED_CHARS) typed.add(t);
       const said = args.text === '' ? `Cleared ${args.target}.` : `Typed ${[...args.text].length} characters into ${args.target}.`;
       return { text: `${said}\n${scrub(screenChanges(r), [args.text])}` };
@@ -182,18 +282,21 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
   const scroll = defineTool('scroll', 'Scroll the content: `down` reveals what is further down, `up` what is above.', z.strictObject({ direction }), async (args) => {
     const r = await device.scroll(args.direction);
     refs.addLines(r.diff);
+      rememberDiff(r.diff);
     return { text: actionText(`Scrolled ${args.direction}.`, r) };
   });
 
   const swipe = defineTool('swipe', 'Swipe the screen in a direction (same as scroll; `up` at the top of a list pulls to refresh).', z.strictObject({ direction }), async (args) => {
     const r = await device.scroll(args.direction);
     refs.addLines(r.diff);
+      rememberDiff(r.diff);
     return { text: actionText(`Swiped ${args.direction}.`, r) };
   });
 
   const back = defineTool('back', 'Go back (the navigation back action).', z.strictObject({}), async () => {
     const r = await device.back();
     refs.addLines(r.diff);
+      rememberDiff(r.diff);
     return { text: actionText('Went back.', r) };
   });
 
@@ -384,6 +487,39 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
     },
   );
 
+  async function preview(id: string): Promise<{ passed: boolean; detail: string }> {
+    const check = checksById.get(id);
+    if (check === undefined) return { passed: false, detail: `unknown check ${id}` };
+    try {
+      const kind = checkKind(check);
+      if (kind === 'command') return { passed: false, detail: 'a command check runs on the host after the session' };
+      if (kind === 'judged') {
+        const front = await device.snapshot();
+        refs.setSnapshot(front.text);
+        requireForeground(front, check.id);
+        return { passed: true, detail: 'the app is in front (the screenshot is reviewed later)' };
+      }
+      if (kind === 'log' && 'log' in check.expect) {
+        const mark = deps.logMarks[check.expect.log.source];
+        if (mark === undefined) return { passed: false, detail: `log ${check.expect.log.source} is not configured` };
+        return evaluateLog(check.expect.log, readLogSince(mark).text);
+      }
+      if (!('element' in check.expect)) return { passed: false, detail: 'cannot be evaluated here' };
+      refuseTypedEcho(check);
+      const snap = await device.snapshot({ full: true });
+      const text = store.evidence.readText(snap.ref.id);
+      try {
+        requireNoAlert(parseSnapshot(text), snap.ref.id, check.id);
+      } catch (error) {
+        if (error instanceof Refusal) throw error;
+      }
+      requireForeground(snap, check.id);
+      return evaluateElement(check.expect, text);
+    } catch (error) {
+      return { passed: false, detail: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
   const tools: ToolDef[] = [snapshot, screenshot, press, typeTool, scroll, swipe, back, wait, relaunch, openDeepLink, checkTool, noteFinding, noteUx, finish];
   const byName = new Map<string, ToolDef>(tools.map((t) => [t.name, t]));
 
@@ -414,8 +550,10 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
     const parsed = tool.inputSchema.safeParse(raw ?? {});
     if (!parsed.success) return refuse(`invalid input: ${parsed.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}`);
     busy = true;
+    const action = actionFor(name, parsed.data as Record<string, unknown>);
     try {
       const result = await tool.handler(parsed.data as never);
+      if (action !== undefined && result.isError !== true) state.actions?.push(action);
       audit({ type: 'tool', tool: name, call: callNo, args: auditArgs, outcome: 'ok', summary: brief(result.text.split('\n')[0] ?? '', 200), durationMs: Math.round(performance.now() - started) });
       save();
       return result;
@@ -423,6 +561,7 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
       if (error instanceof Refusal) return refuse(error.message);
       const typedNow = name === 'type' && typeof (parsed.data as { text?: unknown }).text === 'string' ? [(parsed.data as { text: string }).text] : [];
       const message = redact(scrub(error instanceof Error ? error.message : String(error), typedNow)).slice(0, 2000);
+      state.errors = (state.errors ?? 0) + 1;
       audit({ type: 'tool', tool: name, call: callNo, args: auditArgs, outcome: 'error', error: message, durationMs: Math.round(performance.now() - started) });
       save();
       return { text: `Error: ${message}`, isError: true };
@@ -431,7 +570,7 @@ export function createToolkit(deps: ToolkitDeps): Toolkit {
     }
   }
 
-  return { tools, call, state: () => state };
+  return { tools, call, state: () => state, preview, latestNodes: () => lastNodes, typedTexts: () => [...typed] };
 }
 
 export type { RecordedCheck };

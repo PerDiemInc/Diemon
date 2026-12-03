@@ -5,6 +5,7 @@ import { childEnv, terminateGroup, trackChild } from '../exec.js';
 import { redact } from '../safety/redact.js';
 import { TOOL_NAMES } from '../toolkit/tools.js';
 import { AUTH_FIX, ISOLATION_ARGS, brief, claudeEnvOverlay, isAuthFailureText, modelArgs, tail } from './claude.js';
+import type { Usage } from './usage.js';
 import { LineSplitter, StreamInterpreter, oversizedRecord, type LineEvent, type StreamSignal } from './stream.js';
 
 /** The MCP server name the toolkit is registered under; its tools are `mcp__diemon-toolkit__<tool>`. */
@@ -52,6 +53,8 @@ export type SessionResult = {
   finishedVia?: 'finish' | 'clean_exit';
   /** The redacted raw event stream. */
   streamPath: string;
+  /** What the session cost (from claude's final `result` event); absent when it reported none. */
+  usage?: Usage;
   warnings?: string[];
 };
 
@@ -277,7 +280,7 @@ export async function runAgentSession(o: AgentSessionOptions): Promise<SessionRe
       const result = interpreter.result;
       const cleanFinish = decision === undefined && interpreter.finished === undefined && result !== undefined && !result.isError && (exited?.code === 0 || lingered);
       if (cleanFinish && exited?.code !== 0) warnings.push('claude did not exit after its final result; it was stopped');
-      const base = { turns: turnsAtDecision ?? interpreter.turns, streamPath, ...(warnings.length > 0 ? { warnings } : {}) };
+      const base = { turns: turnsAtDecision ?? interpreter.turns, streamPath, ...(warnings.length > 0 ? { warnings } : {}), ...(interpreter.usage === undefined ? {} : { usage: interpreter.usage }) };
 
       if (decision !== undefined) return { ...base, ...decision };
       if (interpreter.finished !== undefined) return { ...base, status: 'finished', finishedVia: 'finish', summary: interpreter.finished.summary };

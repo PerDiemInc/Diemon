@@ -20,6 +20,10 @@ export const toolkitConfigSchema = z.strictObject({
   /** Where each configured log ended when the journey started. */
   logMarks: z.record(z.string(), z.strictObject({ path: z.string(), offset: z.number().int().min(0) })),
   maxCalls: z.number().int().min(1).max(10_000),
+  /** Continue from the toolkit-state.json already in sessionDir (a replay handed over to the agent). */
+  resume: z.boolean().optional(),
+  /** Text the replay typed (spans of the journey's own intent), for the typed-echo guard. */
+  typed: z.array(z.string().max(2000)).max(200).optional(),
 });
 
 export type ToolkitConfig = z.infer<typeof toolkitConfigSchema>;

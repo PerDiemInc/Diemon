@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Document, isMap, isSeq } from 'yaml';
 import { OneShotError, runOneShot } from '../agent/oneShot.js';
+import type { Usage } from '../agent/usage.js';
 import { zodProblems } from '../config/load.js';
 import type { LoadedConfig } from '../config/schema.js';
 import type { Exec } from '../exec.js';
@@ -26,6 +27,8 @@ export class AuthorError extends Error {
 
 export type AuthorOptions = {
   description: string;
+  /** Called with what each model call cost (the CLI adds them up and keeps them in .diemon/costs.jsonl). */
+  onUsage?: (usage: Usage) => void;
   config: Pick<LoadedConfig, 'root' | 'app' | 'agent' | 'logs' | 'signIn'>;
   id?: string;
   force?: boolean;
@@ -178,6 +181,7 @@ export async function authorJourney(o: AuthorOptions): Promise<AuthorResult> {
         timeoutMs: o.timeoutMs ?? 180_000,
         ...(o.exec === undefined ? {} : { exec: o.exec }),
         ...(o.claudeBin === undefined ? {} : { claudeBin: o.claudeBin }),
+        ...(o.onUsage === undefined ? {} : { onUsage: o.onUsage }),
       });
     } catch (error) {
       if (error instanceof OneShotError && error.kind === 'invalid_output' && attempt === 1) {

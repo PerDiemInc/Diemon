@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DEFAULT_BUILD_INPUTS } from '../build/inputs.js';
 import { DEFAULT_NEVER_PRESS } from '../safety/neverPress.js';
 
 /** The file `diemon init` writes at the root of the user's project. */
@@ -25,7 +26,24 @@ export const configSchema = z.strictObject({
       bundleId: bundleId.describe('The app\'s bundle identifier, like com.example.myapp.'),
       /** A simulator build (`.app`). Absent together with `build`: a system app that is already on the simulator (nothing is installed). */
       appPath: nonBlank.describe('A simulator build (.app), relative to the config. Use this or build; neither means a system app.').optional(),
-      build: z.strictObject({ command: nonBlank.describe('A shell command that builds the app for the simulator.'), output: nonBlank.describe('Where the command leaves the .app.') }).optional(),
+      build: z
+        .strictObject({
+          command: nonBlank.describe('A shell command that builds the app for the simulator.'),
+          output: nonBlank.describe('Where the command leaves the .app.'),
+          cache: z
+            .strictObject({
+              enabled: z.boolean().default(true).describe('Reuse a verified earlier build when nothing that feeds the native build changed.'),
+              inputs: z
+                .array(nonBlank.max(300))
+                .min(1)
+                .max(100)
+                .default([...DEFAULT_BUILD_INPUTS])
+                .describe('Git pathspec globs (relative to the config) whose file contents make up the cache key.'),
+            })
+            .prefault({})
+            .describe('The native build cache (.diemon/build-cache): keyed by a sha256 of the inputs, the toolchain, the bundle id and the build command.'),
+        })
+        .optional(),
       /** The app's own URL schemes: the only ones `open_deep_link` opens (none: every link is refused). */
       urlSchemes: z
         .array(z.string().regex(/^[A-Za-z][A-Za-z0-9+.-]{0,63}$/, { message: 'must be a bare URL scheme like myapp' }))
@@ -48,6 +66,15 @@ export const configSchema = z.strictObject({
         .string()
         .regex(/^(?:iOS\s*)?\d+(?:\.\d+){0,2}$/i, { message: 'must be like "iOS 18.4" or "18.4"' })
         .optional(),
+      /** SimLock's slim mode (fewer system services, about 4x less memory) or a full simulator. Default: slim when an iOS 18.5+ runtime is installed, else full. */
+      mode: z.enum(['slim', 'full']).describe('slim (fewer system services, less memory; needs an iOS 18.5+ runtime) or full. Default: slim when the host supports it, else full.').optional(),
+      warmPool: z
+        .number()
+        .int()
+        .min(0)
+        .max(8)
+        .default(1)
+        .describe("How many simulators of this kind SimLock's warm pool should keep booted between runs. 1 is SimLock's learned default; 0 makes Diemon forget the kind after a run; more needs a warmPool.targets entry in SimLock's own config (diemon doctor prints it)."),
     })
     .prefault({}),
   agent: z
@@ -82,6 +109,16 @@ export const configSchema = z.strictObject({
       secrets: z.array(nonBlank).max(50).default(['.env']).describe('Files whose values are redacted from every log and report.'),
     })
     .prefault({}),
+  run: z
+    .strictObject({
+      replay: z
+        .enum(['auto', 'off', 'only'])
+        .default('auto')
+        .describe('auto: replay journeys that have a current script and fall back to the agent at the first stale step; off: always live; only: never call the agent (no script: BLOCKED; a stale step: INCONCLUSIVE).'),
+      record: z.boolean().default(true).describe('Compile a replay script (.diemon/replays/<journey>.json) from every clean live PASS.'),
+    })
+    .prefault({})
+    .describe('How journeys run: replay of recorded paths, and recording them.'),
   signIn: z.strictObject({ steps: z.array(signInStepSchema).min(1).max(50) }).describe('A macro (tap, type + into, waitFor) replayed without a model before start: signed-in journeys.').optional(),
 });
 

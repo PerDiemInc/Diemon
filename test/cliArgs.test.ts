@@ -35,4 +35,17 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['list', 'extra'])).toThrow(/unexpected argument/);
     expect(() => parseArgs(['run', '--dry-run=yes'])).toThrow(/takes no value/);
   });
+
+  it('parses the replay, budget and build cache options of run', () => {
+    expect(parseArgs(['run', '--replay']).replay).toBe('auto');
+    expect(parseArgs(['run', '--replay-only']).replay).toBe('only');
+    expect(parseArgs(['run', '--no-replay']).replay).toBe('off');
+    expect(parseArgs(['run']).replay).toBeUndefined();
+    expect(() => parseArgs(['run', '--replay', '--no-replay'])).toThrow(/only one of/);
+    expect(parseArgs(['run', '--max-cost', '2.5']).maxCost).toBe(2.5);
+    expect(parseArgs(['run', '--max-cost=$3']).maxCost).toBe(3);
+    expect(() => parseArgs(['run', '--max-cost', 'lots'])).toThrow(/--max-cost/);
+    expect(parseArgs(['run', '--no-build-cache']).noBuildCache).toBe(true);
+    expect(() => parseArgs(['doctor', '--replay'])).toThrow(/does not apply/);
+  });
 });
