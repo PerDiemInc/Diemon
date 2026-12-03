@@ -294,14 +294,23 @@ more than that: the rest are BLOCKED with the reason "budget". With a subscripti
 
 What has been measured, and what hasn't:
 
+- **Measured in Diemon (the `settings-about` example, slim iPhone 17 simulator, iOS 26.4, 2026-12-03).**
+
+  | Run | Mode | Agent time | Model calls | Tokens | Cost | Verdict |
+  |---|---|---|---|---|---|---|
+  | 1 | live | 26.3 s (7 turns) | 1 | 62k | $0.06 | PASS (3 of 3 checks) |
+  | 2 | replay | 15.4 s (6 of 6 steps) | 0 | 0 | $0.00 | PASS (3 of 3 checks) |
+
+  Run 1 recorded the 6-step script from its clean pass; run 2 replayed it with no model, and code evaluated the
+  same checks against fresh snapshots. Both leases were slim, with the offline dictation preferences imported.
 - **Measured (in the internal tool this project comes from, one journey, one live device).** A replay walked 6
   of 7 recorded steps (real taps, a swipe and three passing checks) in 18 s with no model, then went stale on the
   7th step (the app needed more scrolling than when the path was recorded). The live fallback passed. That run
   shows real taps replaying with no model and a stale step turning into a live pass rather than a false bug.
-- **Not yet measured.** A whole script replaying to a pass on a live device in Diemon itself; how often scripts
+- **Not yet measured.** How often scripts
   go stale across app versions; slim vs full boot and run times on your Mac; build cache hit rates on a real
-  project. The replay, fallback, slim seeding, build cache and cost code is covered by unit tests with fakes, not
-  by live runs yet.
+  project. The stale-step fallback and the build cache are covered by unit tests with fakes, not by live runs
+  yet.
 - **What you can expect by design.** A full replay makes no agent model call, so its agent cost is zero (judged
   checks still cost one review call each). A replay + fallback costs the fallback session. A build cache hit
   skips the build command entirely. Every run's report shows the real numbers for your app, so measure there.
