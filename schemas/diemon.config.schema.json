@@ -36,6 +36,37 @@
               "type": "string",
               "minLength": 1,
               "description": "Where the command leaves the .app."
+            },
+            "cache": {
+              "description": "The native build cache (.diemon/build-cache): keyed by a sha256 of the inputs, the toolchain, the bundle id and the build command.",
+              "default": {},
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "description": "Reuse a verified earlier build when nothing that feeds the native build changed.",
+                  "type": "boolean"
+                },
+                "inputs": {
+                  "default": [
+                    "ios/**",
+                    "**/Podfile.lock",
+                    "Gemfile.lock",
+                    "package-lock.json",
+                    "patches/**"
+                  ],
+                  "description": "Git pathspec globs (relative to the config) whose file contents make up the cache key.",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  }
+                }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -73,6 +104,21 @@
         "runtime": {
           "type": "string",
           "pattern": "^(?:iOS\\s*)?\\d+(?:\\.\\d+){0,2}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "slim",
+            "full"
+          ],
+          "description": "slim (fewer system services, less memory; needs an iOS 18.5+ runtime) or full. Default: slim when the host supports it, else full."
+        },
+        "warmPool": {
+          "default": 1,
+          "description": "How many simulators of this kind SimLock's warm pool should keep booted between runs. 1 is SimLock's learned default; 0 makes Diemon forget the kind after a run; more needs a warmPool.targets entry in SimLock's own config (diemon doctor prints it).",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
         }
       },
       "additionalProperties": false
@@ -173,6 +219,29 @@
             "type": "string",
             "minLength": 1
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "run": {
+      "description": "How journeys run: replay of recorded paths, and recording them.",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "replay": {
+          "default": "auto",
+          "description": "auto: replay journeys that have a current script and fall back to the agent at the first stale step; off: always live; only: never call the agent (no script: BLOCKED; a stale step: INCONCLUSIVE).",
+          "type": "string",
+          "enum": [
+            "auto",
+            "off",
+            "only"
+          ]
+        },
+        "record": {
+          "default": true,
+          "description": "Compile a replay script (.diemon/replays/<journey>.json) from every clean live PASS.",
+          "type": "boolean"
         }
       },
       "additionalProperties": false

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { OneShotError, runOneShot } from '../agent/oneShot.js';
+import type { Usage } from '../agent/usage.js';
 import type { SessionResult } from '../agent/session.js';
 import { TOOLKIT_SERVER } from '../agent/session.js';
 import { RunStore } from '../audit/store.js';
@@ -40,7 +41,7 @@ const EXPLORE_ID = 'explore';
 const MAX_LABELS = 400;
 const MAX_DRAFTS = 6;
 
-export type ExploreDeps = Pick<RunDeps, 'now' | 'lease' | 'release' | 'device' | 'prepareApp' | 'install' | 'runAgent' | 'toolkitEntry' | 'log'> & {
+export type ExploreDeps = Pick<RunDeps, 'now' | 'lease' | 'release' | 'device' | 'prepareApp' | 'install' | 'runAgent' | 'toolkitEntry' | 'log' | 'simulatorMode' | 'prepareSimulator'> & {
   /** Runs the drafting `claude -p` call. */
   exec: Exec;
 };
@@ -157,7 +158,7 @@ export type ExploreResult = { session: SessionResult | undefined; appMapFile: st
 const stamp = (d: Date): string => d.toISOString().replace(/[:.]/g, '-');
 
 /** The whole exploration: lease, install, launch, the live session, the drafting call, the files. */
-export async function exploreApp(config: LoadedConfig, o: { minutes: number; focus?: string; existingIds: readonly string[] }, deps: ExploreDeps): Promise<ExploreResult> {
+export async function exploreApp(config: LoadedConfig, o: { minutes: number; focus?: string; existingIds: readonly string[]; onUsage?: (usage: Usage) => void }, deps: ExploreDeps): Promise<ExploreResult> {
   const exploreDir = join(config.root, STATE_DIR, 'explore', stamp(deps.now()));
   const sessionDir = join(exploreDir, 'session');
   mkdirSync(sessionDir, { recursive: true });
@@ -173,9 +174,12 @@ export async function exploreApp(config: LoadedConfig, o: { minutes: number; foc
   let state: ToolkitState | null = null;
   try {
     await deps.prepareApp(plan);
-    deps.log(`leasing a simulator (${config.simulator.device})...`);
-    lease = await deps.lease({ device: config.simulator.device, ...(config.simulator.runtime === undefined ? {} : { runtime: config.simulator.runtime }) });
+    const sim = deps.simulatorMode === undefined ? { mode: config.simulator.mode ?? 'full', why: 'default' } : await deps.simulatorMode();
+    deps.log(`leasing a simulator (${config.simulator.device}, ${sim.mode})...`);
+    lease = await deps.lease({ device: config.simulator.device, ...(config.simulator.runtime === undefined ? {} : { runtime: config.simulator.runtime }), mode: sim.mode });
     recordLease(config.root, { leaseId: lease.id, udid: lease.udid, deviceSet: lease.deviceSet, pid: process.pid, runId: `explore-${stamp(deps.now())}`, startedAt: deps.now().toISOString() });
+    const ready = await deps.prepareSimulator?.(lease, sim.mode).catch(() => undefined);
+    if (ready !== undefined) deps.log(ready.detail);
     device = deps.device(lease, store);
     if (plan.kind === 'install') await deps.install(lease, plan.appPath);
     await device.openApp(config.app.bundleId, { relaunch: true });
@@ -200,6 +204,7 @@ export async function exploreApp(config: LoadedConfig, o: { minutes: number; foc
     deps.log(`exploring for up to ${o.minutes} min (claude -p, model ${config.agent.model})...`);
     session = await deps.runAgent({ prompt: explorePrompt({ bundleId: config.app.bundleId, minutes: o.minutes, ...(o.focus === undefined ? {} : { focus: o.focus }) }), mcpConfigPath, toolkitConfigPath, cwd: sessionDir, maxTurns: Math.max(config.agent.maxTurns, o.minutes * 12), wallClockMs: o.minutes * 60_000 + 60_000, model: config.agent.model });
     deps.log(`session ${session.status} after ${session.turns} turns`);
+    if (session.usage !== undefined) o.onUsage?.(session.usage);
     state = readToolkitState(sessionDir);
   } catch (error) {
     throw new ExploreError(`exploration failed: ${redact(error instanceof Error ? error.message : String(error)).slice(0, 500)}`);
@@ -223,7 +228,7 @@ export async function exploreApp(config: LoadedConfig, o: { minutes: number; foc
   for (let attempt = 1; attempt <= 2 && drafts === undefined; attempt += 1) {
     let answer: Record<string, unknown>;
     try {
-      answer = await runOneShot({ prompt: draftFromExplorationPrompt({ config, summary, labels, findings, existingIds: o.existingIds, ...(problems === undefined ? {} : { problems }) }), cwd: config.root, model: config.agent.model, timeoutMs: 300_000, exec: deps.exec });
+      answer = await runOneShot({ prompt: draftFromExplorationPrompt({ config, summary, labels, findings, existingIds: o.existingIds, ...(problems === undefined ? {} : { problems }) }), cwd: config.root, model: config.agent.model, timeoutMs: 300_000, exec: deps.exec, ...(o.onUsage === undefined ? {} : { onUsage: o.onUsage }) });
     } catch (error) {
       if (error instanceof OneShotError && error.kind === 'invalid_output' && attempt === 1) {
         problems = ['the answer was not one JSON object'];

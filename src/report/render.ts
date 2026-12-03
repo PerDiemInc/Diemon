@@ -1,3 +1,5 @@
+import { formatTokens, formatUsage, formatUsd } from '../agent/usage.js';
+import { describeOutcome } from '../build/cache.js';
 import type { Check, Journey } from '../journey/schema.js';
 import type { CheckResult, Verdict } from '../run/verdict.js';
 import type { JourneyReport, RunReport } from './model.js';
@@ -6,6 +8,30 @@ const VERDICT_LABEL: Record<Verdict, string> = { pass: 'PASS', fail: 'FAIL', inc
 const OUTCOME_LABEL: Record<CheckResult['outcome'], string> = { pass: 'PASS', fail: 'FAIL', 'not-checked': 'NOT CHECKED', pending: 'PENDING' };
 
 export const verdictLabel = (v: Verdict): string => VERDICT_LABEL[v];
+
+function modeCounts(r: RunReport): string {
+  const count = (m: string): number => r.journeys.filter((j) => (j.mode ?? 'live') === m && j.session.status !== 'not_run').length;
+  return `${count('replay')} replay, ${count('replay+fallback')} replay+fallback, ${count('live')} live`;
+}
+
+/** How a journey ran (mode, timings, why), what it cost, and its recording, in short lines. */
+export function howLines(j: JourneyReport): string[] {
+  const out: string[] = [];
+  const rp = j.replay;
+  if (j.mode !== undefined && j.session.status !== 'not_run') {
+    const parts = [`Mode: ${j.mode}`];
+    if (rp?.steps !== undefined) parts.push(`${rp.replayed ?? 0} of ${rp.steps} steps replayed in ${secs(rp.replayMs ?? 0)}`);
+    if (rp?.agentMs !== undefined) parts.push(`agent ${secs(rp.agentMs)}`);
+    if (j.mode === 'live' && rp?.why !== undefined) parts.push(`live because: ${rp.why}`);
+    out.push(parts.join('; '));
+    if (rp?.stale !== undefined) out.push(`Stale at step ${rp.stale.step} (${rp.stale.what}): ${rp.stale.reason}`);
+  }
+  if (j.usage !== undefined && j.session.status !== 'not_run') {
+    out.push(`Cost: ${formatUsage(j.usage)}${rp?.saved === undefined ? '' : `; saved ${formatTokens(rp.saved.tokens)} tokens (${formatUsd(rp.saved.usd)}) against the live pass ${rp.saved.baselineRunId} (${formatTokens(rp.saved.baselineTokens)} tokens, ${secs(rp.saved.baselineMs)})`}`);
+  }
+  if (rp?.recording !== undefined) out.push(`Replay script: ${rp.recording}`);
+  return out;
+}
 
 const mdCell = (text: string): string => text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const secs = (ms: number): string => `${Math.round(ms / 100) / 10} s`;
@@ -36,6 +62,10 @@ export function renderMarkdown(r: RunReport): string {
     `- App: \`${r.app.bundleId}\` (${r.app.install === 'system' ? 'system app, not installed' : r.app.install})`,
     `- Simulator: ${r.simulator.device}${r.simulator.runtime === undefined ? '' : ` (${r.simulator.runtime})`}${r.simulator.leaseId === undefined ? '' : `, lease ${r.simulator.leaseId}${r.simulator.kept === true ? ' (kept)' : ''}`}`,
     `- Agent model: ${r.agent.model}; judged checks: ${r.agent.judgeModel}`,
+    ...(r.simulator.mode === undefined ? [] : [`- Simulator mode: ${r.simulator.mode}${r.simulator.modeWhy === undefined ? '' : ` (${r.simulator.modeWhy})`}; warm pool: ${r.simulator.warmPool ?? 1}`]),
+    ...(r.app.buildCache === undefined ? [] : [`- Build cache: ${describeOutcome(r.app.buildCache)}`]),
+    ...(r.replay === undefined ? [] : [`- Replay: ${r.replay.mode}; record clean passes: ${r.replay.record ? 'yes' : 'no'}; ${modeCounts(r)}`]),
+    ...(r.usage === undefined ? [] : [`- Cost: ${formatUsage(r.usage)}${r.budget === undefined ? '' : `; --max-cost ${formatUsd(r.budget.maxCostUsd)}${r.budget.stopped ? ' (reached: the rest were not started)' : ''}`}`]),
     `- Started ${r.startedAt}, took ${secs(r.durationMs)}`,
     `- Journeys: ${counts}. Exit code ${r.exitCode}.`,
     '',
@@ -44,6 +74,7 @@ export function renderMarkdown(r: RunReport): string {
   for (const j of r.journeys) {
     lines.push(`## ${j.id}: ${VERDICT_LABEL[j.verdict]}`, '', `${j.title}`, '');
     lines.push(`- Session: ${j.session.status}, ${j.session.turns} turns, ${j.toolCalls} tool calls${j.refusals > 0 ? `, ${j.refusals} refused` : ''}, ${secs(j.durationMs)}`);
+    for (const line of howLines(j)) lines.push(`- ${line}`);
     if (j.session.reason !== undefined) lines.push(`- Why: ${j.session.reason}`);
     for (const reason of j.reasons) lines.push(`- ${reason}`);
     if (j.session.summary !== undefined) lines.push(`- Agent's summary (not a verdict): ${j.session.summary.replace(/\s+/g, ' ')}`);
@@ -83,6 +114,7 @@ export function renderHtml(r: RunReport): string {
 <h2>${badge(VERDICT_LABEL[j.verdict], j.verdict)} ${esc(j.id)}</h2>
 <p class="title">${esc(j.title)}</p>
 <p class="meta">Session ${esc(j.session.status)}, ${j.session.turns} turns, ${j.toolCalls} tool calls, ${secs(j.durationMs)}${j.session.reason === undefined ? '' : ` &mdash; ${esc(j.session.reason)}`}</p>
+${howLines(j).length === 0 ? '' : `<p class="meta">${howLines(j).map(esc).join('<br>')}</p>`}
 ${list('Why', j.reasons.map(esc))}
 <table><thead><tr><th>Check</th><th>Kind</th><th>Required</th><th>Result</th><th>Detail</th><th>Evidence</th></tr></thead><tbody>
 ${rows}
@@ -115,7 +147,8 @@ img{max-width:160px;display:block;margin-top:4px;border:1px solid var(--line);bo
 pre{white-space:pre-wrap}code{font-size:13px}
 </style></head><body><main>
 <h1>${badge(VERDICT_LABEL[r.verdict], r.verdict)} Diemon run ${esc(r.runId)}</h1>
-<p class="meta">App <code>${esc(r.app.bundleId)}</code> on ${esc(r.simulator.device)} &middot; model ${esc(r.agent.model)} &middot; ${esc(r.startedAt)} &middot; ${secs(r.durationMs)} &middot; exit code ${r.exitCode}</p>
+<p class="meta">App <code>${esc(r.app.bundleId)}</code> on ${esc(r.simulator.device)}${r.simulator.mode === undefined ? '' : ` (${esc(r.simulator.mode)})`} &middot; model ${esc(r.agent.model)} &middot; ${esc(r.startedAt)} &middot; ${secs(r.durationMs)} &middot; exit code ${r.exitCode}</p>
+<p class="meta">${[r.usage === undefined ? '' : `Cost: ${esc(formatUsage(r.usage))}`, r.budget === undefined ? '' : `--max-cost ${esc(formatUsd(r.budget.maxCostUsd))}${r.budget.stopped ? ' (reached)' : ''}`, r.app.buildCache === undefined ? '' : `Build cache: ${esc(describeOutcome(r.app.buildCache))}`, r.replay === undefined ? '' : `Replay ${esc(r.replay.mode)}: ${esc(modeCounts(r))}`].filter((x) => x !== '').join(' &middot; ')}</p>
 ${r.notes.length === 0 ? '' : `<ul>${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`}
 ${journeys}
 <p class="meta">Verdicts come from the checks, evaluated by code; the agent's own words are shown as observations only.</p>

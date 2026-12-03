@@ -29,6 +29,12 @@ export type ParsedArgs = {
   minutes?: number;
   /** `explore --focus`: an area to explore first. */
   focus?: string;
+  /** `run --replay` (auto), `--replay-only` (only), `--no-replay` (off): overrides `run.replay`. */
+  replay?: 'auto' | 'off' | 'only';
+  /** `run --max-cost <usd>`. */
+  maxCost?: number;
+  /** `run --no-build-cache`. */
+  noBuildCache: boolean;
   config?: string;
 };
 
@@ -54,6 +60,11 @@ const FLAGS: Record<string, FlagSpec> = {
   '--run': { takesValue: false, commands: ['sync'] },
   '--minutes': { takesValue: true, commands: ['explore'] },
   '--focus': { takesValue: true, commands: ['explore'] },
+  '--replay': { takesValue: false, commands: ['run'] },
+  '--replay-only': { takesValue: false, commands: ['run'] },
+  '--no-replay': { takesValue: false, commands: ['run'] },
+  '--max-cost': { takesValue: true, commands: ['run'] },
+  '--no-build-cache': { takesValue: false, commands: ['run'] },
   '--config': { takesValue: true, commands: 'all' },
 };
 
@@ -62,7 +73,7 @@ const ALIASES: Record<string, string> = { '-j': '--journey', '-t': '--tag', '-h'
 const splitList = (v: string): string[] => v.split(',').map((s) => s.trim()).filter((s) => s !== '');
 
 export function parseArgs(argv: readonly string[]): ParsedArgs {
-  const out: ParsedArgs = { command: 'help', positionals: [], journeys: [], tags: [], keepSim: false, dryRun: false, deep: false, open: false, force: false, run: false };
+  const out: ParsedArgs = { command: 'help', positionals: [], journeys: [], tags: [], keepSim: false, dryRun: false, deep: false, open: false, force: false, run: false, noBuildCache: false };
   const args = [...argv];
   let commandSeen = false;
   while (args.length > 0) {
@@ -153,6 +164,23 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
         case '--focus':
           out.focus = value as string;
           break;
+        case '--replay':
+        case '--replay-only':
+        case '--no-replay': {
+          const mode = name === '--replay' ? 'auto' : name === '--replay-only' ? 'only' : 'off';
+          if (out.replay !== undefined && out.replay !== mode) throw new UsageError('use only one of --replay, --replay-only, --no-replay');
+          out.replay = mode;
+          break;
+        }
+        case '--max-cost': {
+          const usd = Number((value as string).replace(/^\$/, ''));
+          if (!Number.isFinite(usd) || usd < 0 || usd > 100_000) throw new UsageError('--max-cost must be an amount in USD, like 2.50');
+          out.maxCost = usd;
+          break;
+        }
+        case '--no-build-cache':
+          out.noBuildCache = true;
+          break;
         case '--config':
           out.config = value as string;
           break;
@@ -188,8 +216,12 @@ Usage:
   diemon doctor [--deep]                check Node, Xcode, simctl, SimLock, agent-device, claude, disk
                                        (--deep: one tiny claude -p call)
   diemon run [--journey a,b] [--tag smoke] [--keep-sim] [--dry-run]
+             [--replay | --replay-only | --no-replay] [--max-cost <usd>] [--no-build-cache]
                                        run journeys (active ones by default); exit 0 pass, 1 fail,
-                                       3 blocked, 5 inconclusive, 2 usage error
+                                       3 blocked, 5 inconclusive, 2 usage error. Journeys with a
+                                       recorded script replay with no model and fall back to the
+                                       agent at the first stale step; --max-cost stops starting
+                                       journeys once the run has spent more
   diemon report [<run id>] [--open]     print a run's report (latest by default); --open opens report.html
   diemon list                           journeys and their last verdict
   diemon new <id> [--force]             scaffold journeys/<id>.yaml

@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { type OneShotOptions, runOneShot } from '../agent/oneShot.js';
+import type { Usage } from '../agent/usage.js';
 import type { CheckOutcome } from './types.js';
 
 /** The prompt of one judged review. The reviewer sees only the question and the screenshot, never the agent's claims. */
@@ -26,19 +27,34 @@ export function parseJudgedAnswer(answer: Record<string, unknown>): CheckOutcome
   return { passed: answer.passed, detail: `judged by a model from the screenshot: ${reason === '' ? '(no reason given)' : reason}` };
 }
 
-export type JudgedReviewer = (o: { question: string; description: string; screenshotPath: string; workDir: string; model: string }) => Promise<CheckOutcome | { problem: string }>;
+/** A review's answer, with what the review call cost when claude reported it. */
+export type JudgedAnswer = (CheckOutcome | { problem: string }) & { usage?: Usage };
+
+export type JudgedReviewer = (o: { question: string; description: string; screenshotPath: string; workDir: string; model: string }) => Promise<JudgedAnswer>;
 
 /** The real reviewer: one isolated `claude -p` call whose only tool is Read, limited to a directory holding just the screenshot. */
 export function claudeReviewer(base: Pick<OneShotOptions, 'claudeBin' | 'exec' | 'timeoutMs'> = {}): JudgedReviewer {
   return async ({ question, description, screenshotPath, workDir, model }) => {
     const workspace = join(workDir, 'workspace');
     mkdirSync(workspace, { recursive: true });
+    let usage: Usage | undefined;
+    const withUsage = (a: CheckOutcome | { problem: string }): JudgedAnswer => (usage === undefined ? a : { ...a, usage });
     try {
       copyFileSync(screenshotPath, join(workspace, 'screenshot.png'));
-      const answer = await runOneShot({ ...base, prompt: judgedPrompt(question, description, 'screenshot.png'), cwd: workspace, readDir: workspace, model, timeoutMs: base.timeoutMs ?? 180_000 });
-      return parseJudgedAnswer(answer);
+      const answer = await runOneShot({
+        ...base,
+        prompt: judgedPrompt(question, description, 'screenshot.png'),
+        cwd: workspace,
+        readDir: workspace,
+        model,
+        timeoutMs: base.timeoutMs ?? 180_000,
+        onUsage: (u) => {
+          usage = u;
+        },
+      });
+      return withUsage(parseJudgedAnswer(answer));
     } catch (error) {
-      return { problem: error instanceof Error ? error.message.slice(0, 300) : String(error) };
+      return withUsage({ problem: error instanceof Error ? error.message.slice(0, 300) : String(error) });
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }

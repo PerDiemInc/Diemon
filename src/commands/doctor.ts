@@ -2,7 +2,9 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OneShotError, runOneShot } from '../agent/oneShot.js';
+import type { LoadedConfig } from '../config/schema.js';
 import { agentDeviceVersion, simlock } from '../device/commands.js';
+import { resolveSimMode, warmPoolLine } from '../device/simulator.js';
 import type { Exec, ExecResult } from '../exec.js';
 import { PACKAGE_ROOT, TOOLKIT_ENTRY } from '../paths.js';
 
@@ -82,6 +84,15 @@ export async function checkClaudeHeadless(exec: Exec): Promise<CheckResult> {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+}
+
+/** The simulator mode a run would use and the state of SimLock's warm pool for that kind (`diemon doctor` with a config). */
+export async function simulatorChecks(exec: Exec, sim: Pick<LoadedConfig['simulator'], 'device' | 'runtime' | 'mode' | 'warmPool'>): Promise<CheckResult[]> {
+  const mode = await resolveSimMode(exec, sim);
+  const out: CheckResult[] = [pass('sim mode', `${mode.mode} (${mode.why})${mode.mode === 'slim' ? '; the offline dictation preferences are imported on every lease' : ''}`)];
+  const pool = await warmPoolLine(exec, { device: sim.device, ...(sim.runtime === undefined ? {} : { runtime: sim.runtime }), mode: mode.mode }, sim.warmPool);
+  out.push(pool === undefined ? { name: 'warm pool', ok: true, warn: true, detail: 'could not read `simlock status --json` (is the SimLock daemon running? it starts with the first lease)' } : { name: 'warm pool', ok: true, ...(pool.ok ? {} : { warn: true }), detail: pool.line });
+  return out;
 }
 
 async function guarded(name: string, fn: () => Promise<CheckResult> | CheckResult): Promise<CheckResult> {

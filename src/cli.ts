@@ -2,8 +2,9 @@
 import { readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { type Usage, addUsage, formatUsage, formatUsd } from './agent/usage.js';
 import { USAGE, UsageError, parseArgs } from './cliArgs.js';
-import { type CheckResult, formatDoctor, runDoctor } from './commands/doctor.js';
+import { type CheckResult, formatDoctor, runDoctor, simulatorChecks } from './commands/doctor.js';
 import { authorJourney } from './commands/author.js';
 import { exploreApp } from './commands/explore.js';
 import { syncJourneys } from './commands/sync.js';
@@ -18,6 +19,7 @@ import { JourneyError, journeyConfigProblems, loadJourneys, proposedEdits, selec
 import { packageVersion } from './paths.js';
 import { REPORT_HTML, REPORT_MD } from './report/model.js';
 import { describePlan, runJourneys } from './run/orchestrator.js';
+import { appendCost, readCosts } from './run/costs.js';
 import { realDeps } from './run/realDeps.js';
 import { EXIT_CODES, EXIT_USAGE } from './run/verdict.js';
 import { startUi } from './ui/server.js';
@@ -28,6 +30,14 @@ const defaultIo: Io = { out: (s) => process.stdout.write(`${s}\n`), err: (s) => 
 
 function configFor(path: string | undefined, io: Io): LoadedConfig {
   return loadConfig(path ?? findConfig(io.cwd));
+}
+
+/** Adds what a command's model calls cost to .diemon/costs.jsonl and says it. */
+function recordCost(config: LoadedConfig, command: 'author' | 'sync' | 'explore', parts: readonly Usage[], journeys: string[] | undefined, io: Io): void {
+  if (parts.length === 0) return;
+  const usage = addUsage(...parts);
+  appendCost(config.root, { at: new Date().toISOString(), command, usage, ...(journeys === undefined ? {} : { journeys }) });
+  io.err(`cost: ${formatUsage(usage)}`);
 }
 
 /** Runs one CLI invocation; resolves to the exit code. */
@@ -65,6 +75,7 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
             const config = loadConfig(file);
             const { journeys, errors } = loadJourneys(config);
             const problems = [...errors, ...journeys.flatMap((j) => journeyConfigProblems(j, config))];
+            extra.push(...(await simulatorChecks(realExec, config.simulator)));
             extra.push(
               problems.length === 0
                 ? { name: 'project', ok: true, detail: `${relative(io.cwd, config.file) || config.file}: ${journeys.length} journeys, app ${config.app.bundleId}` }
@@ -107,7 +118,13 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
       case 'author': {
         const config = configFor(args.config, io);
         io.err('drafting a journey with one claude -p call (no simulator is used)...');
-        const r = await authorJourney({ description: args.positionals[0] as string, config, force: args.force, ...(args.id === undefined ? {} : { id: args.id }) });
+        const spent: Usage[] = [];
+        let r;
+        try {
+          r = await authorJourney({ description: args.positionals[0] as string, config, force: args.force, onUsage: (u) => spent.push(u), ...(args.id === undefined ? {} : { id: args.id }) });
+        } finally {
+          recordCost(config, 'author', spent, r === undefined ? undefined : [r.journey.id], io);
+        }
         const rel = relative(io.cwd, r.file) || r.file;
         io.out(`wrote ${rel} (status: draft, ${r.journey.checks.length} check${r.journey.checks.length === 1 ? '' : 's'}: ${r.journey.checks.map((c) => c.id).join(', ')})`);
         for (const n of r.notes) io.out(`review: ${n}`);
@@ -120,7 +137,13 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
         const { journeys: all, errors } = loadJourneys(config);
         for (const e of errors) io.err(`invalid journey (left out of the sync): ${e}`);
         io.err('reading git changes; one claude -p call (no simulator is used)...');
-        const r = await syncJourneys({ config, journeys: all, exec: realExec, ...(args.repo === undefined ? {} : { repo: resolve(io.cwd, args.repo) }), ...(args.since === undefined ? {} : { since: args.since }) });
+        const spent: Usage[] = [];
+        let r;
+        try {
+          r = await syncJourneys({ config, journeys: all, exec: realExec, onUsage: (u) => spent.push(u), ...(args.repo === undefined ? {} : { repo: resolve(io.cwd, args.repo) }), ...(args.since === undefined ? {} : { since: args.since }) });
+        } finally {
+          recordCost(config, 'sync', spent, r === undefined ? undefined : [...r.plan.affected.map((a) => a.id), ...r.plan.newJourneys.map((n) => n.journey.id)], io);
+        }
         if (r.upToDate) {
           io.out(`up to date: nothing new since ${r.changes.baseLabel}`);
           return 0;
@@ -150,7 +173,13 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
         const minutes = args.minutes ?? 10;
         const existingIds = loadJourneys(config).journeys.map((j) => j.id);
         const deps = realDeps(config, (line) => io.err(line));
-        const r = await exploreApp(config, { minutes, existingIds, ...(args.focus === undefined ? {} : { focus: args.focus }) }, deps);
+        const spent: Usage[] = [];
+        let r;
+        try {
+          r = await exploreApp(config, { minutes, existingIds, onUsage: (u) => spent.push(u), ...(args.focus === undefined ? {} : { focus: args.focus }) }, deps);
+        } finally {
+          recordCost(config, 'explore', spent, undefined, io);
+        }
         io.out(`app map: ${r.appMapFile}`);
         for (const f of r.written) io.out(`wrote ${f} (status: draft)`);
         if (r.findings > 0) io.out(`${r.findings} finding(s) noted: see ${r.appMapFile}`);
@@ -197,7 +226,7 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
 
       case 'ui': {
         const config = configFor(args.config, io);
-        const { url } = await startUi({ port: args.port ?? 4400, runsDir: runsDir(config), journeys: () => loadJourneys(config) });
+        const { url } = await startUi({ port: args.port ?? 4400, runsDir: runsDir(config), journeys: () => loadJourneys(config), costs: () => readCosts(config.root) });
         io.out(`Diemon dashboard: ${url} (Ctrl-C to stop)`);
         await new Promise<void>(() => {});
         return 0;
@@ -235,8 +264,13 @@ export async function main(argv: readonly string[], io: Io = defaultIo): Promise
         };
         process.on('SIGINT', onSignal);
         try {
-          const { report, runDir } = await runJourneys(config, { journeys, keepSim: args.keepSim }, deps);
-          io.out(`\n${report.verdict.toUpperCase()}: ${report.journeys.map((j) => `${j.id} ${j.verdict}`).join(', ')}`);
+          const { report, runDir } = await runJourneys(
+            config,
+            { journeys, keepSim: args.keepSim, ...(args.replay === undefined ? {} : { replay: args.replay }), ...(args.maxCost === undefined ? {} : { maxCostUsd: args.maxCost }), ...(args.noBuildCache ? { buildCache: false } : {}) },
+            deps,
+          );
+          io.out(`\n${report.verdict.toUpperCase()}: ${report.journeys.map((j) => `${j.id} ${j.verdict}${j.mode === undefined || j.mode === 'live' ? '' : ` (${j.mode})`}`).join(', ')}`);
+          io.out(`cost: ${formatUsage(report.usage)}${report.budget?.stopped === true ? ` (--max-cost ${formatUsd(report.budget.maxCostUsd)} reached)` : ''}`);
           io.out(`report: ${join(relative(io.cwd, runDir) || runDir, REPORT_MD)} (diemon report --open for the HTML)`);
           return interrupted ? 130 : EXIT_CODES[report.verdict];
         } finally {

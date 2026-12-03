@@ -7,6 +7,8 @@ app:
 simulator:
   device: "iPhone 16"                  # simulator model; SimLock leases a matching simulator
   # runtime: "iOS 18.4"                # optional
+  # mode: slim                         # slim | full (default: slim when an iOS 18.5+ runtime is installed)
+  # warmPool: 1                        # simulators SimLock keeps booted between runs (0: none)
 agent:
   model: sonnet                        # passed to `claude -p --model`
   # judgeModel: sonnet                 # model that answers `judged` checks (default: model)
@@ -18,6 +20,9 @@ hooks:                                 # optional shell commands, run by Diemon 
   afterRun: ""                         # e.g. "docker compose down"
 # logs:                                # files the `log` check reads (only lines written during a journey count)
 #   api: ./logs/api.log
+# run:
+#   replay: auto                       # auto | off | only: replay recorded paths with no model
+#   record: true                       # record a replay script from every clean live PASS
 safety:
   neverPress: ["Pay", "Place order", "Buy", "Purchase", "Delete account", "Subscribe"]   # case-insensitive label prefixes
   secrets: [".env"]                    # files whose VALUES are redacted from every log and report

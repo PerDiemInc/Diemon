@@ -47,6 +47,8 @@ PASS settings-about  3/3 checks · 41s
 - [Quick start](#quick-start-5-minutes-no-app-needed)
 - [Use it on your app](#use-it-on-your-app)
 - [How it works](#how-it-works)
+- [Faster and cheaper runs](#faster-and-cheaper-runs): replay, slim simulators, build cache, cost
+- [How fast / how cheap](#how-fast--how-cheap)
 - [Writing journeys](#writing-journeys)
 - [Editor autocomplete](#editor-autocomplete)
 - [Configuration](#configuration)
@@ -212,10 +214,97 @@ journeys/*.yaml  ->  diemon run  ->  lease a simulator (SimLock)  ->  install + 
 2. For each journey it runs `beforeJourney`, then (for `start: signed-in`) replays your `signIn` macro with no
    model involved.
 3. It starts a headless Claude Code agent (`claude -p`) whose only tools are the Diemon toolkit. The agent
-   reads the journey's `intent` and works through it.
+   reads the journey's `intent` and works through it. (A journey with a current replay script walks its
+   recorded path through the same toolkit with no model first; see [replay](#replay-without-a-model).)
 4. When the intent says "check `<id>`", the agent calls `check`. Diemon evaluates that check in code against
    the snapshot the agent just took, the log, or the command's exit code, and records the result.
 5. The journey's verdict comes from its required checks. Diemon writes the run folder and runs `afterRun`.
+
+## Faster and cheaper runs
+
+Four things keep repeat runs quick and the model bill visible. All four are on by default and none of them
+changes how a verdict is reached.
+
+### Replay without a model
+
+A journey that passed cleanly with a live agent leaves a **replay script** (`.diemon/replays/<journey>.json`,
+written when `run.record` is on, the default). The next `diemon run` (with `run.replay: auto`, the default, or
+`--replay`) walks that path again with **no model**: the same toolkit, the same `neverPress` guard, the same
+evidence. Each `check` is still captured and evaluated by code exactly as in a live run, and judged checks are
+still reviewed afterwards, so a replay never weakens a verdict.
+
+- **What a script holds.** Each tap and field as selector alternatives (`id="…"`, `role="button" label="…"`,
+  `label="…"`), never a ref or a screen point; scrolls, swipes, back, waits, relaunches and deep links as
+  recorded; and the checks, in order. Typed text is never stored: a typing step names the span of the journey's
+  own `intent` the text came from, so a journey that types something that isn't in its intent is not recorded.
+- **When a step is stale.** The replay acts only when exactly one element on screen matches the target (it
+  keeps looking for about 10 s), and calls `check` only once the check would pass (it looks three times, 2 s and
+  4 s apart, recording nothing). At the first step it can't do as recorded, it **falls back to a live agent
+  session that continues from there**: the agent is told which steps were replayed, which step went stale and
+  why, and which checks are already recorded. A clean pass then records the path again.
+- **When a script is not used.** Any edit to the journey's `intent`, `start` or `checks` makes its script stale,
+  and the journey runs live (the report says why). `run.replay: off` (or `--no-replay`) always runs live.
+  `run.replay: only` (or `--replay-only`) never calls the agent: a journey without a current script is BLOCKED,
+  and a stale step makes it INCONCLUSIVE. Use it for a model-free regression lane.
+- **In the report.** Every journey is marked `replay`, `replay+fallback` or `live`, with the steps replayed, how
+  long the replay and the agent took, the stale step, and the tokens saved against the last fully live pass of
+  that journey.
+
+### Slim simulators and the warm pool
+
+`simulator.mode: slim` leases a SimLock **slim** simulator: a set of system services turned off, about a
+quarter of the memory of a full one. Slim needs an iOS 18.5 or newer runtime, so the default is slim when the
+host has one (the configured `runtime`, or any) and full otherwise.
+
+SimLock erases a simulator between leases, and an erased slim simulator lacks the "Offline Dictation Status"
+preferences a full one writes at first boot. Without them every keyboard loops in the dictation check (thousands
+of errors a second, typing freezes). Diemon imports those preferences
+([`assets/simulator/com.apple.assistant.support.plist`](assets/simulator/com.apple.assistant.support.plist),
+language flags only) on **every** slim lease, before the app is opened. A failed import is a note in the report.
+
+`simulator.warmPool` (default `1`) is how many simulators of this kind SimLock's warm pool should keep booted
+between runs. `1` is what SimLock does on its own (it learns the kind from the first lease). `0` makes Diemon run
+`simlock warm forget` after each run, so the idle simulator shuts down. More than `1` needs a target in SimLock's
+own config: Diemon never edits it, but `diemon doctor` and the run notes print the exact `simlock config set
+warmPool.targets …` line. `diemon doctor` reports the mode and the pool.
+
+### Native build cache
+
+With `app.build.command`, the built `.app` is cached in `.diemon/build-cache/`. The key is a sha256 over the
+git blob ids of every file matched by `app.build.cache.inputs` (default `ios/**`, `**/Podfile.lock`,
+`Gemfile.lock`, `package-lock.json`, `patches/**`; tracked and untracked-but-not-ignored files, hashed from the
+working tree, so uncommitted edits count), plus `xcodebuild -version`, `node --version`, `ruby --version`, the
+bundle id, the build command and its output path. With the same key, Diemon verifies the entry (bundle id, the
+main executable's sha256) and copies it into place (`cp -cR`, an APFS clone) instead of building, so a change
+that touches only JavaScript or assets outside the inputs reuses the binary. The 3 most recently used builds
+are kept. Nothing about the cache is fatal: anything it can't read turns it off for that build, with a note.
+The report says `hit`, `miss` or `off`. `--no-build-cache` skips it for one run;
+`app.build.cache.enabled: false` turns it off.
+
+### Cost per run
+
+Every `claude -p` call reports what it cost (`total_cost_usd`, input, output and cache tokens, turns). Diemon
+records it per journey (the agent session plus judged reviews), sums it per run, and shows it in `report.md`,
+`report.html`, `run-report.json` and the `diemon ui` dashboard (a **Costs** tab adds `author`, `sync` and
+`explore` from `.diemon/costs.jsonl`). `--max-cost <usd>` stops starting new journeys once the run has spent
+more than that: the rest are BLOCKED with the reason "budget". With a subscription login the CLI still reports
+`total_cost_usd`, which is what the same tokens would cost on the API.
+
+## How fast / how cheap
+
+What has been measured, and what hasn't:
+
+- **Measured (in the internal tool this project comes from, one journey, one live device).** A replay walked 6
+  of 7 recorded steps (real taps, a swipe and three passing checks) in 18 s with no model, then went stale on the
+  7th step (the app needed more scrolling than when the path was recorded). The live fallback passed. That run
+  shows real taps replaying with no model and a stale step turning into a live pass rather than a false bug.
+- **Not yet measured.** A whole script replaying to a pass on a live device in Diemon itself; how often scripts
+  go stale across app versions; slim vs full boot and run times on your Mac; build cache hit rates on a real
+  project. The replay, fallback, slim seeding, build cache and cost code is covered by unit tests with fakes, not
+  by live runs yet.
+- **What you can expect by design.** A full replay makes no agent model call, so its agent cost is zero (judged
+  checks still cost one review call each). A replay + fallback costs the fallback session. A build cache hit
+  skips the build command entirely. Every run's report shows the real numbers for your app, so measure there.
 
 ## Writing journeys
 
@@ -340,6 +429,12 @@ signIn:
 | `runsDir` | `runs` | Optional. Where run folders go, relative to the config. |
 | `simulator.device` | `"iPhone 16"` | Device type name. SimLock leases a simulator that matches. |
 | `simulator.runtime` | `"iOS 18.4"` | Optional. Pin the iOS runtime. |
+| `simulator.mode` | `slim` | Optional. `slim` or `full`. Default: `slim` when an iOS 18.5+ runtime is installed, else `full`. |
+| `simulator.warmPool` | `1` | Simulators SimLock keeps booted between runs. `0`: forget the kind after each run. More than `1` needs a SimLock target (`diemon doctor` prints it). |
+| `app.build.cache.enabled` | `true` | Reuse a verified earlier build when its key is unchanged. |
+| `app.build.cache.inputs` | `["ios/**", "**/Podfile.lock", …]` | Git pathspec globs whose contents make up the build cache key. |
+| `run.replay` | `auto` | `auto`: replay journeys with a current script, falling back to the agent at the first stale step. `off`: always live. `only`: never call the agent. |
+| `run.record` | `true` | Record a replay script from every clean PASS that the agent drove. |
 | `agent.model` | `sonnet` | Passed to `claude -p --model`. |
 | `agent.maxTurns` | `80` | Upper limit on agent turns per journey. |
 | `agent.timeoutMinutes` | `15` | Upper limit on time per journey. |
@@ -359,15 +454,18 @@ Hooks are run by Diemon on your machine, never by the agent. A failing hook make
 | Command | What it does |
 |---|---|
 | `diemon init [--example settings]` | Writes `diemon.config.yaml`, `journeys/` and `.gitignore` lines. Detects the bundle id from an `.app`. `--example settings` sets up the Settings app example. |
-| `diemon doctor [--deep]` | Checks Node, Xcode, `simctl`, SimLock, agent-device, the `claude` CLI and free disk. `--deep` also makes one tiny `claude -p` call. |
-| `diemon run [--journey a,b] [--tag smoke] [--keep-sim] [--dry-run]` | Runs journeys: all active ones, the ones named, or the ones with a tag. `--keep-sim` keeps the simulator after the run. `--dry-run` validates the config and journeys, builds every prompt and prints the plan, without leasing a simulator or calling a model. Only `active` journeys run by default; `draft` and `quarantined` ones run when named with `--journey`. |
+| `diemon doctor [--deep]` | Checks Node, Xcode, `simctl`, SimLock, agent-device, the `claude` CLI and free disk; with a config, also the simulator mode (slim or full, and why) and the warm pool. `--deep` also makes one tiny `claude -p` call. |
+| `diemon run [--journey a,b] [--tag smoke] [--keep-sim] [--dry-run]` | Runs journeys: all active ones, the ones named, or the ones with a tag. `--keep-sim` keeps the simulator after the run. `--dry-run` validates the config and journeys, builds every prompt and prints the plan (including which journeys have a replay script), without leasing a simulator or calling a model. Only `active` journeys run by default; `draft` and `quarantined` ones run when named with `--journey`. |
+| `diemon run --replay` \| `--replay-only` \| `--no-replay` | Overrides `run.replay` for one run: `auto`, `only` (never call the agent) or `off` (always live). |
+| `diemon run --max-cost <usd>` | Stops starting journeys once the run has spent more than this (as `claude -p` reports it); the rest are BLOCKED "budget". |
+| `diemon run --no-build-cache` | Builds with `app.build.command` even when a cached build matches. |
 | `diemon report [<run id>] [--open]` | Prints the report of a run (the latest by default). `--open` opens `report.html`. |
 | `diemon list` | Lists journeys and their last verdict, and any proposed edits waiting for review. |
 | `diemon new <id>` | Scaffolds `journeys/<id>.yaml` from a template. |
 | `diemon author "<what to test>" [--id <id>] [--force]` | Drafts `journeys/<id>.yaml` (`status: draft`) from a plain-English description with one tool-less `claude -p` call, validated against the journey schema and your config (one retry). Never touches a device. |
 | `diemon sync [--repo <path>] [--since <git ref>] [--run]` | Reads the app repo's git changes since the last sync (first time: the last 20 commits) and, with one `claude -p` call, lists the journeys they affect, drafts new journeys, and writes proposed edits as `journeys/<id>.proposed.yaml`. Writes `.diemon/sync/<timestamp>.md`; the sync point in `.diemon/state.json` moves only on success. `--run` runs the affected active journeys. |
 | `diemon explore [--minutes 10] [--focus "<area>"]` | A live agent session explores the app (no checks, same safety), then writes `.diemon/app-map.md` and draft journeys for the main flows. |
-| `diemon ui [--port 4400]` | A small local dashboard: runs, journeys, bugs and screenshots. |
+| `diemon ui [--port 4400]` | A small local dashboard: runs (with mode and cost per journey), journeys, bugs, screenshots and model costs. |
 | `diemon clean` | Releases stale simulator leases. |
 
 Every command takes `--config <path>`; by default Diemon finds `diemon.config.yaml` from the current directory up.
@@ -386,6 +484,9 @@ runs/<run id>/
   audit.jsonl        # every tool call the agent made, in order
   bugs/              # bug drafts for failures and for findings the agent noted
 ```
+
+Diemon also keeps project state in `.diemon/` (ignored by git): `replays/<journey>.json` (replay scripts),
+`build-cache/` (cached builds), `costs.jsonl` (model cost per command) and `leases.json`.
 
 Each journey gets one verdict:
 
@@ -459,13 +560,19 @@ drafts; secrets are already redacted from it.
 
 ## FAQ
 
-**What does a run cost?** Each journey is one agent session, capped by `agent.maxTurns` and
-`agent.timeoutMinutes`, plus one extra model call per `judged` check. With a Claude subscription it counts
-toward your plan's usage; with an API key you pay for the tokens used. Short, specific intents use fewer turns.
-Run a `smoke` tag on every pull request and everything nightly.
+**What does a run cost?** Every report says: cost and tokens per journey and per run, as `claude -p` reports
+them. A live journey is one agent session, capped by `agent.maxTurns` and `agent.timeoutMinutes`, plus one model
+call per `judged` check; a journey that replays its recorded path makes no agent call at all. With a Claude
+subscription it counts toward your plan's usage; with an API key you pay for the tokens used. `--max-cost`
+caps a run. Run a `smoke` tag on every pull request and everything nightly.
 
 **Which model does it use?** Whatever you set in `agent.model`. It is passed straight to
 `claude -p --model`, so any model your Claude Code CLI accepts works. The example uses `sonnet`.
+
+**Is a replayed PASS as good as a live one?** The checks are evaluated the same way, by code, from evidence the
+toolkit captures at that moment. The replay can't pass a check the app doesn't satisfy; when the recorded path no
+longer fits, it hands over to the agent rather than failing. What a replay doesn't do is explore: it walks the
+path that passed last time, so pair it with live runs (for example nightly with `--no-replay`).
 
 **What about flaky tests?** The verdict comes from code, so the same screen always gets the same result.
 Flakiness usually comes from the app's state or from a vague intent. Reset data in a `beforeJourney` hook, start
@@ -489,7 +596,8 @@ test backend.
 
 - **Android** emulators.
 - **Real devices**, not only simulators.
-- **Replay without a model**: replay the tool calls of a passing run, so unchanged journeys run fast and for free.
+- **Replay**: judge how often scripts go stale across app versions, and replay each script a few times to measure
+  flakiness before relying on `--replay-only`.
 
 Ideas and pull requests welcome; open an issue to discuss bigger changes first. See the [changelog](CHANGELOG.md).
 

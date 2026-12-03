@@ -9,6 +9,7 @@
   },
   "files": [
     "dist/",
+    "assets/",
     "templates/",
     "examples/",
     "schemas/",

@@ -1,6 +1,6 @@
 import type { Exec, ExecResult } from '../exec.js';
 import { redact } from '../safety/redact.js';
-import { DEFAULT_TTL_MINUTES, type Invocation, LEASE_TIMEOUT_MS, RELEASE_TIMEOUT_MS, simlock } from './commands.js';
+import { DEFAULT_TTL_MINUTES, type Invocation, LEASE_TIMEOUT_MS, RELEASE_TIMEOUT_MS, type SimMode, simlock } from './commands.js';
 
 /** A SimLock lease on one iOS simulator. Never cache `udid` or `deviceSet` between leases. */
 export type Lease = {
@@ -86,8 +86,8 @@ export async function releaseLease(exec: Exec, leaseId: string): Promise<{ ok: b
  * lease of a session can fail with "Timed out waiting for device to boot": that one error is retried
  * once. A lease that was granted but cannot be read is released before the error is thrown.
  */
-export async function leaseSimulator(exec: Exec, opts: { device: string; runtime?: string; ttlMinutes?: number }): Promise<Lease> {
-  const inv = simlock.lease({ device: opts.device, ttlMinutes: opts.ttlMinutes ?? DEFAULT_TTL_MINUTES, ...(opts.runtime === undefined ? {} : { runtime: opts.runtime }) });
+export async function leaseSimulator(exec: Exec, opts: { device: string; runtime?: string; ttlMinutes?: number; mode?: SimMode }): Promise<Lease> {
+  const inv = simlock.lease({ device: opts.device, ttlMinutes: opts.ttlMinutes ?? DEFAULT_TTL_MINUTES, ...(opts.runtime === undefined ? {} : { runtime: opts.runtime }), ...(opts.mode === undefined ? {} : { mode: opts.mode }) });
   const failures: string[] = [];
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const r = await run(exec, inv, LEASE_TIMEOUT_MS);

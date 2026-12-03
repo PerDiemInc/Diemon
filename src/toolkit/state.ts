@@ -25,6 +25,25 @@ export type UxNote = z.infer<typeof uxNoteSchema>;
 
 export const autoScreenshotSchema = z.strictObject({ evidenceId: z.string(), checkId: z.string().optional(), reason: z.string() });
 
+/**
+ * A device action or check the agent made, as a replay script can hold it (src/replay/compile.ts): elements by
+ * selector alternatives (never a ref), typed text only as a span of the journey's own intent (never the text).
+ * `storable: false` (with `why`) marks a step a script cannot hold; such a path is not compiled.
+ */
+export const recordedActionSchema = z.strictObject({
+  tool: z.enum(['press', 'type', 'scroll', 'swipe', 'back', 'wait', 'relaunch_app', 'open_deep_link', 'check']),
+  storable: z.boolean(),
+  why: z.string().optional(),
+  target: z.array(z.string()).optional(),
+  /** `type`: the typed text is `intent.slice(start, start + length)`; length 0 clears the field. */
+  intentSpan: z.strictObject({ start: z.number().int().min(0), length: z.number().int().min(0) }).optional(),
+  direction: z.enum(['up', 'down', 'left', 'right']).optional(),
+  seconds: z.number().int().optional(),
+  url: z.string().optional(),
+  checkId: z.string().optional(),
+});
+export type RecordedAction = z.infer<typeof recordedActionSchema>;
+
 export const toolkitStateSchema = z.strictObject({
   version: z.literal(1),
   journeyId: z.string(),
@@ -35,11 +54,15 @@ export const toolkitStateSchema = z.strictObject({
   uxNotes: z.array(uxNoteSchema),
   refusals: z.array(z.strictObject({ call: z.number().int(), tool: z.string(), reason: z.string() })),
   screenshots: z.array(autoScreenshotSchema),
+  /** The served device actions and checks, in order (for replay scripts). */
+  actions: z.array(recordedActionSchema).optional(),
+  /** Calls that failed with a device error (not a refusal). */
+  errors: z.number().int().min(0).optional(),
 });
 export type ToolkitState = z.infer<typeof toolkitStateSchema>;
 
 export function emptyState(journeyId: string): ToolkitState {
-  return { version: 1, journeyId, callCount: 0, finished: null, checks: [], findings: [], uxNotes: [], refusals: [], screenshots: [] };
+  return { version: 1, journeyId, callCount: 0, finished: null, checks: [], findings: [], uxNotes: [], refusals: [], screenshots: [], actions: [], errors: 0 };
 }
 
 /** Written atomically (temporary file, then rename), redacted. */

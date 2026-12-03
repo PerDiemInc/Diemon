@@ -5,6 +5,29 @@ All notable changes to Diemon are documented here. The format follows
 
 ## [Unreleased]
 
+### 0.2.0 (unreleased): faster and cheaper runs
+
+#### Added
+
+- Replay without a model: a clean live PASS records `.diemon/replays/<journey>.json` (`run.record`, default
+  on). `diemon run` replays journeys that have a current script through the same toolkit and guards, and falls
+  back to a live agent session that continues from the first stale step (`run.replay: auto`, the default).
+  `run.replay: only` / `--replay-only` never calls the agent; `off` / `--no-replay` always runs live. Checks are
+  evaluated by code from evidence exactly as in a live run. Reports mark each journey `replay`,
+  `replay+fallback` or `live`, with timings, the stale step and the tokens saved against the last live pass.
+- Slim simulators: `simulator.mode: slim | full` (default slim when an iOS 18.5+ runtime is installed). Every
+  slim lease imports the offline dictation preferences, without which keyboards freeze on an erased slim
+  simulator.
+- `simulator.warmPool` (default 1) for SimLock's warm pool; 0 forgets the kind after a run. `diemon doctor`
+  reports the simulator mode and the pool.
+- Native build cache for `app.build.command` (`.diemon/build-cache`, `app.build.cache.enabled`,
+  `app.build.cache.inputs`, `--no-build-cache`): a verified earlier build is restored with `cp -cR` when the hash of
+  the native inputs and the toolchain is unchanged. The report says `hit`, `miss` or `off`.
+- Cost per journey and per run (cost, tokens and turns as `claude -p` reports them) in `report.md`,
+  `report.html`, `run-report.json` and `diemon ui`, plus a Costs tab for `author`, `sync` and `explore`
+  (`.diemon/costs.jsonl`). `--max-cost <usd>` stops starting journeys once a run has spent more (the rest are
+  BLOCKED "budget").
+
 ## [0.1.0] - 2026-12-03
 
 The first public release: your AI QA engineer for iOS apps. The agent taps. Your checks decide.

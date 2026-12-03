@@ -62,6 +62,7 @@ export function renderConfigTemplate(o: { bundleId: string; appPath?: string }):
           '  # build:',
           '  #   command: "xcodebuild -scheme MyApp -sdk iphonesimulator -configuration Debug -derivedDataPath build"',
           '  #   output: build/Build/Products/Debug-iphonesimulator/MyApp.app',
+          '  #   cache: { enabled: true }       # reuse the .app while ios/**, lock files and the toolchain are unchanged',
           '  # (with neither appPath nor build, the app must already be on the simulator, like a system app)',
         ].join('\n')
       : `  appPath: ${JSON.stringify(o.appPath)}                # a simulator build; or use build: { command, output }`;
